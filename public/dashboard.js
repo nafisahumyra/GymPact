@@ -211,6 +211,7 @@ async function loadDashboardMetrics({ preserveOnError = false } = {}) {
 
         workoutCount.textContent = Number(data.workoutCount).toLocaleString();
         streakCount.textContent = Number(data.pactStreak).toLocaleString();
+        updateWeeklyFulfilledStreak();
 
     } catch (error) {
 
@@ -240,6 +241,7 @@ async function loadDashboardMetrics({ preserveOnError = false } = {}) {
             for (const outcome of outcomes) { if (!outcome.successful) break; streak += 1; }
             workoutCount.textContent = workoutResponse.data.workouts.filter(workout => workout.user_id === athleteId).length.toLocaleString();
             streakCount.textContent = streak.toLocaleString();
+            updateWeeklyFulfilledStreak();
             console.warn("Dashboard summary failed; used the temporary history fallback.", error);
             return;
 
@@ -853,6 +855,159 @@ function weeklyRenewalDismissalKey(pactId) {
     return athleteId && pactId ? `gymPactWeeklyRenewalDismissed:production:${athleteId}:${pactId}` : null;
 }
 
+function createRenewalIcon(path, className = "") {
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "2");
+    icon.setAttribute("stroke-linecap", "round");
+    icon.setAttribute("stroke-linejoin", "round");
+    icon.setAttribute("aria-hidden", "true");
+    if (className) icon.classList.add(className);
+    path.forEach(attributes => {
+        const element = document.createElementNS("http://www.w3.org/2000/svg", attributes.tag || "path");
+        Object.entries(attributes).forEach(([name, value]) => {
+            if (name !== "tag") element.setAttribute(name, value);
+        });
+        icon.appendChild(element);
+    });
+    return icon;
+}
+
+function getRenewalParticipants(candidate) {
+    const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
+    return [...(candidate?.results || [])].sort((left, right) => {
+        if (left.userId === athleteId) return -1;
+        if (right.userId === athleteId) return 1;
+        return String(left.displayName || "").localeCompare(String(right.displayName || ""));
+    });
+}
+
+function updateWeeklyFulfilledStreak() {
+    const value = streakCount?.textContent?.trim();
+    document.querySelectorAll("[data-weekly-fulfilled-streak]").forEach(element => {
+        element.textContent = /^\d+$/.test(value || "") ? value : "0";
+    });
+}
+
+function formatRenewalRequirementResult(requirement) {
+    const completed = Number(requirement?.completed || 0).toLocaleString();
+    const target = Number(requirement?.targetAmount || 0).toLocaleString();
+    return `${completed}/${target}`;
+}
+
+function appendWeeklyFulfilledCard(container, candidate, dismissalKey) {
+    const participants = getRenewalParticipants(candidate);
+    const panel = document.createElement("section");
+    panel.className = "weekly-fulfilled-card";
+    panel.setAttribute("aria-label", "Weekly pact fulfilled");
+
+    const streak = document.createElement("span");
+    streak.className = "weekly-fulfilled-streak";
+    streak.setAttribute("aria-label", "Pact streak");
+    const flame = document.createElement("img");
+    flame.src = "assets/gp-images/flame.svg";
+    flame.alt = "";
+    flame.setAttribute("aria-hidden", "true");
+    const streakValue = document.createElement("span");
+    streakValue.dataset.weeklyFulfilledStreak = "";
+    const currentStreak = streakCount?.textContent?.trim();
+    streakValue.textContent = /^\d+$/.test(currentStreak || "") ? currentStreak : "0";
+    streak.append(flame, streakValue);
+    panel.appendChild(streak);
+
+    const eyebrow = document.createElement("p");
+    eyebrow.className = "weekly-fulfilled-eyebrow";
+    eyebrow.textContent = "Weekly pact";
+    const trophy = document.createElement("div");
+    trophy.className = "weekly-fulfilled-trophy";
+    const trophyImage = document.createElement("img");
+    trophyImage.src = "assets/gp-images/pact-fulfilled-trophy.png";
+    trophyImage.alt = "Trophy surrounded by a blue and yellow ring";
+    trophy.appendChild(trophyImage);
+    const title = document.createElement("h4");
+    title.textContent = "Pact fulfilled";
+    const dates = document.createElement("p");
+    dates.className = "weekly-fulfilled-dates";
+    dates.textContent = `${formatShortPactDate(candidate.startDate)} – ${formatShortPactDate(candidate.endDate)}`;
+
+    const team = document.createElement("div");
+    team.className = "weekly-fulfilled-team";
+    const avatars = document.createElement("div");
+    avatars.className = "weekly-fulfilled-avatars";
+    participants.slice(0, 2).forEach((participant, index) => {
+        const avatar = document.createElement("span");
+        avatar.className = `weekly-fulfilled-avatar weekly-fulfilled-avatar-${index + 1}`;
+        avatar.textContent = String(participant.displayName || "?").trim().charAt(0).toUpperCase() || "?";
+        avatar.setAttribute("aria-label", participant.displayName || "Participant");
+        avatars.appendChild(avatar);
+    });
+    const teamText = document.createElement("div");
+    teamText.className = "weekly-fulfilled-team-text";
+    const names = document.createElement("div");
+    names.className = "weekly-fulfilled-names";
+    names.textContent = participants.map(participant => participant.displayName || "Participant").join(" + ");
+    const toggle = document.createElement("button");
+    const requirementsId = `weekly-fulfilled-requirements-${candidate.id}`;
+    toggle.type = "button";
+    toggle.className = "weekly-fulfilled-toggle";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", requirementsId);
+    toggle.append("All requirements met", createRenewalIcon([{ d: "m6 9 6 6 6-6" }]));
+    teamText.append(names, toggle);
+    const check = document.createElement("span");
+    check.className = "weekly-fulfilled-check";
+    check.setAttribute("aria-label", "All requirements met");
+    check.appendChild(createRenewalIcon([{ d: "m5 12 4 4L19 6" }]));
+    team.append(avatars, teamText, check);
+
+    const requirementTypes = [...new Set(participants.flatMap(person => (person.requirements || []).map(requirement => requirement.type)))];
+    const requirements = document.createElement("div");
+    requirements.className = "weekly-fulfilled-requirements";
+    requirements.id = requirementsId;
+    requirements.hidden = true;
+    const requirementHead = document.createElement("div");
+    requirementHead.className = "weekly-fulfilled-requirement-head";
+    requirementHead.append("Requirements", ...participants.slice(0, 2).map(participant => participant.displayName || "Participant"));
+    requirements.appendChild(requirementHead);
+    requirementTypes.forEach(type => {
+        const row = document.createElement("div");
+        row.className = "weekly-fulfilled-requirement-row";
+        const label = document.createElement("span");
+        label.textContent = getRequirementLabel(type);
+        row.appendChild(label);
+        participants.slice(0, 2).forEach(participant => {
+            const value = document.createElement("span");
+            value.textContent = formatRenewalRequirementResult((participant.requirements || []).find(requirement => requirement.type === type));
+            row.appendChild(value);
+        });
+        requirements.appendChild(row);
+    });
+    toggle.addEventListener("click", () => {
+        const expanded = toggle.getAttribute("aria-expanded") === "true";
+        toggle.setAttribute("aria-expanded", String(!expanded));
+        requirements.hidden = expanded;
+    });
+
+    const plan = document.createElement("button");
+    plan.type = "button";
+    plan.className = "weekly-fulfilled-plan";
+    plan.append("Plan next week", createRenewalIcon([{ d: "M5 12h14" }, { d: "m13 6 6 6-6 6" }]));
+    plan.addEventListener("click", () => openWeeklyPactWizard({ renewal: true }));
+    const later = document.createElement("button");
+    later.type = "button";
+    later.className = "weekly-fulfilled-later";
+    later.textContent = "Not now";
+    later.addEventListener("click", () => {
+        localStorage.setItem(dismissalKey, "1");
+        renderCurrentChallenge(null);
+    });
+
+    panel.append(eyebrow, trophy, title, dates, team, requirements, plan, later);
+    container.appendChild(panel);
+}
+
 async function openWeeklyPactWizard({ renewal = false } = {}) {
     if (!window.GymPactWeeklyWizard) {
         window.location.href = `create-pact.html?returnTab=${encodeURIComponent(activeDashboardTab)}`;
@@ -887,8 +1042,12 @@ function appendWeeklyRenewalPrompt(container) {
     const candidate = weeklyRenewalCandidate;
     const dismissalKey = candidate ? weeklyRenewalDismissalKey(candidate.id) : null;
     if (!candidate || !dismissalKey || localStorage.getItem(dismissalKey)) return;
+    if (candidate.result === "both_completed") {
+        appendWeeklyFulfilledCard(container, candidate, dismissalKey);
+        return;
+    }
     const panel = document.createElement("section"); panel.className = "weekly-renewal-card";
-    const title = document.createElement("h4"); title.textContent = candidate.result === "both_completed" ? "Weekly pact complete" : "Weekly pact ended";
+    const title = document.createElement("h4"); title.textContent = "Weekly pact ended";
     const dates = document.createElement("p"); dates.className = "weekly-renewal-dates"; dates.textContent = `${formatShortPactDate(candidate.startDate)} – ${formatShortPactDate(candidate.endDate)}`;
     const results = document.createElement("div"); results.className = "weekly-renewal-results";
     (candidate.results || []).forEach(person => {
