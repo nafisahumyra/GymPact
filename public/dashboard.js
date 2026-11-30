@@ -1916,17 +1916,6 @@ async function loadProfilePhoto() {
     if (!sessionToken || !userId) return;
 
     try {
-
-        const selection = await GymPactSupabase.getClient().functions.invoke("select-gympact-athlete", {
-            body: { sessionToken, userId }
-        });
-
-        if (selection.error || selection.data?.error) {
-
-            throw selection.error || new Error(selection.data.error);
-
-        }
-
         const { data, error } = await GymPactSupabase.getClient().functions.invoke("profile", {
             body: { action: "get", sessionToken }
         });
@@ -4242,9 +4231,27 @@ window.addEventListener("focus", () => {
     if (activeDashboardTab === "overview") refreshHomeGreeting();
 });
 
-refreshDashboard();
-renderProfileAvatar();
-loadProfilePhoto();
+async function initializeDashboard() {
+
+    // Legacy sessions made before athlete binding moved to the sign-in page
+    // still need one safe reconciliation before their first data request.
+    const sessionToken = sessionStorage.getItem("gymPactSessionToken");
+    const userId = sessionStorage.getItem("gymPactSelectedAthleteId");
+    if (sessionToken && userId) {
+        const { data, error } = await GymPactSupabase.getClient().functions.invoke(
+            "select-gympact-athlete",
+            { body: { sessionToken, userId } }
+        );
+        if (error || data?.error) {
+            console.warn("Unable to confirm the selected athlete before loading the dashboard.", error || data?.error);
+        }
+    }
+
+    renderProfileAvatar();
+    await Promise.all([refreshDashboard(), loadProfilePhoto()]);
+}
+
+initializeDashboard();
 
 profileMenuButton.addEventListener("click", () => {
     if (profileActionsMenu.hidden) openProfileMenu();

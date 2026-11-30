@@ -314,19 +314,42 @@ userCards.forEach(card => {
     card.addEventListener("click", async () => {
 
         const selectedUser = card.dataset.user;
+        const sessionToken = sessionStorage.getItem("gymPactSessionToken");
 
         try {
 
+            if (!sessionToken || !selectedUser) {
+                throw new Error("Unlock GymPact before choosing an athlete.");
+            }
+
+            // Bind the athlete before navigating. Dashboard data is scoped to
+            // the server-side session, so deferring this until profile loading
+            // made the first pact request anonymous and created a race.
+            userCards.forEach(userCard => {
+                userCard.setAttribute("aria-busy", "true");
+                userCard.style.pointerEvents = "none";
+            });
             const athlete = await resolveAthlete(selectedUser);
+            const { data, error } = await GymPactSupabase.getClient().functions.invoke(
+                "select-gympact-athlete",
+                { body: { sessionToken, userId: athlete.id } }
+            );
+            if (error || data?.error || !data?.athlete) {
+                throw error || new Error(data?.error || "Unable to select athlete.");
+            }
 
-            sessionStorage.setItem("gymPactSelectedAthleteId", athlete.id);
-            localStorage.setItem("currentUser", athlete.display_name);
+            sessionStorage.setItem("gymPactSelectedAthleteId", data.athlete.id);
+            localStorage.setItem("currentUser", data.athlete.display_name);
 
-            window.location.href = "dashboard.html?build=performance-v4";
+            window.location.href = "dashboard.html?build=performance-v5";
 
         } catch (error) {
 
-            console.error("Unable to resolve the selected athlete.", error);
+            console.error("Unable to select athlete.", error);
+            userCards.forEach(userCard => {
+                userCard.removeAttribute("aria-busy");
+                userCard.style.pointerEvents = "";
+            });
 
         }
 
