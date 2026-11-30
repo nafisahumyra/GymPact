@@ -77,7 +77,7 @@ document.querySelectorAll("[data-history-quick-action]").forEach(button => {
             tracker: "dashboard.html?tab=track&quickAction=tracker",
             "week-pact": "dashboard.html?tab=pact&quickAction=week-pact",
             "month-pact": "dashboard.html?tab=pact&quickAction=month-pact",
-            "dev-view": "preview-layout.html"
+            "dev-view": "preview-layout.html?build=daily-steps-v2"
         };
 
         window.location.href = destinations[action];

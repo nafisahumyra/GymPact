@@ -421,9 +421,8 @@ function renderExerciseTrackers() {
 
     exerciseTrackers.forEach((tracker, trackerIndex) => {
 
-        const isStepsTracker = tracker.exerciseName === "Steps";
-        const target = isStepsTracker ? tracker.targetSteps : tracker.targetReps;
-        const total = isStepsTracker ? tracker.totalSteps : tracker.totalReps;
+        const target = tracker.targetReps;
+        const total = tracker.totalReps;
         const progress = Math.min((total / target) * 100, 100);
 
         const card = document.createElement("article");
@@ -449,9 +448,7 @@ function renderExerciseTrackers() {
         header.classList.add("exercise-tracker-header");
         title.classList.add("exercise-tracker-title");
         heading.textContent = tracker.exerciseName;
-        score.textContent = isStepsTracker
-            ? `${total.toLocaleString()} / ${target.toLocaleString()} steps`
-            : `${tracker.totalReps} / ${tracker.targetReps} reps · ${tracker.totalSets} ${tracker.totalSets === 1 ? "set" : "sets"}`;
+        score.textContent = `${tracker.totalReps} / ${tracker.targetReps} reps · ${tracker.totalSets} ${tracker.totalSets === 1 ? "set" : "sets"}`;
         title.append(heading, score);
         header.appendChild(title);
 
@@ -460,7 +457,7 @@ function renderExerciseTrackers() {
             const completed = document.createElement("span");
 
             completed.classList.add("exercise-tracker-complete");
-            completed.textContent = isStepsTracker ? "✓ Requirement Complete" : "Complete";
+            completed.textContent = "Complete";
             header.appendChild(completed);
 
         }
@@ -538,34 +535,13 @@ function renderExerciseTrackers() {
 
         });
 
-        if (!isStepsTracker) overflowMenu.append(changeTarget, reset);
+        overflowMenu.append(changeTarget, reset);
         overflowMenu.append(moveUp, moveDown);
-        if (!isStepsTracker) overflowMenu.append(remove);
+        overflowMenu.append(remove);
         overflow.append(overflowButton, overflowMenu);
         header.appendChild(overflow);
 
         bar.classList.add("exercise-progress-bar");
-        if (isStepsTracker) {
-
-            bar.classList.add("steps-progress-bar");
-
-            for (let index = 1; index <= 7; index += 1) {
-
-                const checkpoint = document.createElement("span");
-                const checkpointProgress = (index / 7) * 100;
-
-                checkpoint.classList.add("steps-progress-checkpoint");
-                if (progress >= checkpointProgress) {
-
-                    checkpoint.classList.add("is-passed");
-
-                }
-                checkpoint.style.left = `${checkpointProgress}%`;
-                bar.appendChild(checkpoint);
-
-            }
-
-        }
         bar.style.setProperty("--progress", `${progress}%`);
         fill.classList.add("exercise-progress-fill");
         marker.classList.add("exercise-progress-marker");
@@ -579,7 +555,7 @@ function renderExerciseTrackers() {
             const logSet = document.createElement("button");
 
             logSet.type = "button";
-            logSet.textContent = isStepsTracker ? "Update steps" : "+ Log Set";
+            logSet.textContent = "+ Log Set";
             logSet.addEventListener("click", () => {
 
                 openExerciseSetModal(tracker.exerciseName);
@@ -587,7 +563,7 @@ function renderExerciseTrackers() {
             });
             actions.appendChild(logSet);
 
-        } else if (!isStepsTracker) {
+        } else {
 
             const logWorkout = document.createElement("button");
 
@@ -638,9 +614,7 @@ function closeRemoveExerciseTrackerModal() {
 function openRemoveExerciseTrackerModal(tracker) {
 
     pendingExerciseTrackerRemoval = tracker;
-    removeExerciseTrackerCopy.textContent = tracker.exerciseName === "Steps"
-        ? "Remove your Steps target and logged steps? You can start a new target later from Add Workout."
-        : `Remove your ${tracker.exerciseName} target and ${tracker.totalSets} logged ${tracker.totalSets === 1 ? "set" : "sets"}? You can start a new target later from Add Workout.`;
+    removeExerciseTrackerCopy.textContent = `Remove your ${tracker.exerciseName} target and ${tracker.totalSets} logged ${tracker.totalSets === 1 ? "set" : "sets"}? You can start a new target later from Add Workout.`;
     removeExerciseTrackerModal.style.display = "flex";
 
 }
@@ -664,7 +638,7 @@ async function removeExerciseTracker() {
 
         const supabase = GymPactSupabase.getClient();
         const { data, error } = await supabase.functions.invoke(
-            tracker.exerciseName === "Steps" ? "remove-step-tracker" : "remove-exercise-goal",
+            "remove-exercise-goal",
             { body: { sessionToken, userId: athleteId, exerciseName: tracker.exerciseName } }
         );
 
@@ -722,10 +696,9 @@ async function loadExerciseTrackers({ preserveOnError = false } = {}) {
         }
 
         activeStepPact = data.stepPact || null;
-        exerciseTrackers = sortExerciseTrackers([
-            ...data.trackers,
-            ...(data.stepTracker ? [data.stepTracker] : [])
-        ]);
+        // Daily Steps belong to the Pact's authoritative totals, not the
+        // retired tracker card.
+        exerciseTrackers = sortExerciseTrackers(data.trackers.filter(tracker => tracker.exerciseName !== "Steps"));
         exerciseTrackersLoaded = true;
         renderExerciseTrackers();
 
@@ -4550,7 +4523,7 @@ async function openQuickExercise() {
         const activeTrackerNames = new Set(
             activeTrackers.map(tracker => tracker.exerciseName)
         );
-        const availableTrackers = ["Pushups", "Pullups", "Steps"].filter(
+        const availableTrackers = ["Pushups", "Pullups"].filter(
             exerciseName => !activeTrackerNames.has(exerciseName)
         );
 
@@ -4575,9 +4548,7 @@ async function openQuickExercise() {
 
             activeTrackers.forEach(tracker => {
 
-                const target = tracker.exerciseName === "Steps"
-                    ? tracker.targetSteps
-                    : tracker.targetReps;
+                const target = tracker.targetReps;
 
                 addQuickExerciseChoice(`Update ${tracker.exerciseName}`, () => {
 
@@ -4736,7 +4707,7 @@ document.querySelectorAll("[data-quick-action]").forEach(button => {
         if (action === "dev-view") {
 
             closeQuickActionMenu();
-            window.location.href = "preview-layout.html";
+            window.location.href = "preview-layout.html?build=daily-steps-v2";
 
         }
 
@@ -4884,7 +4855,9 @@ const measurementRows =
 const addMeasurementButton =
     document.getElementById("add-measurement");
 
-const MEASUREMENT_UNITS = ["minutes", "reps", "sets", "miles", "steps"];
+// New workouts no longer accept Steps as a workout measurement. Existing
+// historical entries remain readable/editable through their stored units.
+const MEASUREMENT_UNITS = ["minutes", "reps", "sets", "miles"];
 
 const workoutPhotoInput =
     document.getElementById("workout-photo");
@@ -4937,12 +4910,8 @@ function setExerciseFormError(element, message = "") {
 function openExerciseTrackingChoice(exerciseName) {
 
     pendingTrackedExercise = exerciseName;
-    const isStepsTracker = exerciseName === "Steps";
-
-    exerciseTrackingChoiceTitle.textContent = isStepsTracker
-        ? "Are you tracking your step count?"
-        : "Track this exercise?";
-    trackingExerciseName.textContent = isStepsTracker ? "" : exerciseName;
+    exerciseTrackingChoiceTitle.textContent = "Track this exercise?";
+    trackingExerciseName.textContent = exerciseName;
     exerciseTrackingChoiceModal.style.display = "flex";
 
 }
@@ -4958,13 +4927,11 @@ function openExerciseTargetModal(
     pendingTrackedExercise = exerciseName;
     targetModalResetsProgress = resetsProgress;
     returnToDashboardAfterTarget = returnToDashboard;
-    const isStepsTracker = exerciseName === "Steps";
-
     exerciseTargetTitle.textContent = target
-        ? `Change ${isStepsTracker ? "weekly step" : exerciseName} target`
-        : `Set ${isStepsTracker ? "weekly step" : exerciseName} target`;
-    exerciseTargetLabel.textContent = isStepsTracker ? "Weekly step target" : "Target reps";
-    exerciseTargetReps.placeholder = isStepsTracker ? "e.g. 50000" : "e.g. 50";
+        ? `Change ${exerciseName} target`
+        : `Set ${exerciseName} target`;
+    exerciseTargetLabel.textContent = "Target reps";
+    exerciseTargetReps.placeholder = "e.g. 50";
     exerciseTargetReps.value = target;
     setExerciseFormError(exerciseTargetError);
     exerciseTargetModal.style.display = "flex";
@@ -4977,26 +4944,27 @@ function openExerciseTargetModal(
 function openExerciseSetModal(exerciseName) {
 
     pendingTrackedExercise = exerciseName;
-    const isStepsTracker = exerciseName === "Steps";
+    const isDailySteps = exerciseName === "Steps";
     const dailyDate = document.getElementById("daily-step-date");
     const dailyDateLabel = document.getElementById("daily-step-date-label");
 
-    exerciseSetName.textContent = isStepsTracker ? "Steps" : exerciseName;
-    exerciseSetTitlePrefix.textContent = isStepsTracker ? "Update daily " : "Log ";
-    exerciseSetTitleSuffix.textContent = isStepsTracker ? "" : " set";
-    exerciseSetLabel.textContent = isStepsTracker ? "Total steps for this day" : "Reps in this set";
-    exerciseSetReps.placeholder = isStepsTracker ? "e.g. 10000" : "e.g. 12";
-    saveExerciseSetButton.textContent = isStepsTracker ? "Save daily total" : "Log set";
-    dailyDate.hidden = !isStepsTracker;
-    dailyDateLabel.hidden = !isStepsTracker;
+    exerciseSetName.textContent = isDailySteps ? "Steps" : exerciseName;
+    exerciseSetTitlePrefix.textContent = isDailySteps ? "Update daily " : "Log ";
+    exerciseSetTitleSuffix.textContent = isDailySteps ? "" : " set";
+    exerciseSetLabel.textContent = isDailySteps ? "Total steps for this day" : "Reps in this set";
+    exerciseSetReps.placeholder = isDailySteps ? "e.g. 10000" : "e.g. 12";
+    saveExerciseSetButton.textContent = isDailySteps ? "Save daily total" : "Log set";
+    dailyDate.hidden = !isDailySteps;
+    dailyDateLabel.hidden = !isDailySteps;
     delete saveExerciseSetButton.dataset.confirmLegacy;
     exerciseSetReps.value = "";
     const loadVersion = ++dailyStepsLoadVersion;
-    if (isStepsTracker) {
+    if (isDailySteps) {
         const now = new Date();
         const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-        dailyDate.min = activeStepPact?.startDate || "";
-        dailyDate.max = activeStepPact?.endDate && activeStepPact.endDate < today ? activeStepPact.endDate : today;
+        const stepPact = currentChallenge?.requirements?.some(requirement => requirement.type === "steps") ? currentChallenge : activeStepPact;
+        dailyDate.min = stepPact?.startDate || "";
+        dailyDate.max = stepPact?.endDate && stepPact.endDate < today ? stepPact.endDate : today;
         dailyDate.value = dailyDate.max || today;
         exerciseSetReps.dataset.userEdited = "false";
         exerciseSetReps.oninput = () => { exerciseSetReps.dataset.userEdited = "true"; };
@@ -5006,7 +4974,7 @@ function openExerciseSetModal(exerciseName) {
         };
         loadDailyStepTotal(dailyDate.value, loadVersion);
     }
-    if (!isStepsTracker) exerciseSetReps.value = "";
+    if (!isDailySteps) exerciseSetReps.value = "";
     setExerciseFormError(exerciseSetError);
     logExerciseSetModal.style.display = "flex";
 
@@ -5040,14 +5008,9 @@ async function saveExerciseGoal(exerciseName, targetReps, reset = false) {
     }
 
     const supabase = GymPactSupabase.getClient();
-    const isStepsTracker = exerciseName === "Steps";
     const { data, error } = await supabase.functions.invoke(
-        isStepsTracker ? "save-step-goal" : "save-exercise-goal",
-        {
-            body: isStepsTracker
-                ? { sessionToken, userId: athleteId, targetSteps: targetReps, reset }
-                : { sessionToken, userId: athleteId, exerciseName, targetReps, reset }
-        }
+        "save-exercise-goal",
+        { body: { sessionToken, userId: athleteId, exerciseName, targetReps, reset } }
     );
 
     if (error || !data?.tracker) {
@@ -5076,15 +5039,9 @@ async function resetExerciseTracker(tracker) {
 
         await saveExerciseGoal(
             tracker.exerciseName,
-            tracker.exerciseName === "Steps" ? tracker.targetSteps : tracker.targetReps,
+            tracker.targetReps,
             true
         );
-
-        if (tracker.exerciseName === "Steps") {
-
-            await loadCurrentChallenge({ preserveOnError: true });
-
-        }
 
     } catch (error) {
 
@@ -5428,40 +5385,18 @@ muscleChips.forEach(chip => {
         }
 
         const isTrackedExercise = TRACKED_EXERCISES.includes(exerciseName);
-        const isCardio = exerciseName === "Cardio";
 
-        if (!isTrackedExercise && !isCardio) {
-
-            return;
-
-        }
-
-        if (isCardio && !currentChallengeLoaded) {
-
-            await loadCurrentChallenge();
-
-        }
-
-        const canTrackSteps = isCardio && currentChallenge?.status === "active" &&
-            currentChallenge.requirements?.some(requirement => requirement.type === "steps");
-
-        if (!isTrackedExercise && !canTrackSteps) {
+        if (!isTrackedExercise) {
 
             return;
 
         }
 
-        const trackedExerciseName = canTrackSteps ? "Steps" : exerciseName;
-
-        const tracker = getExerciseTracker(trackedExerciseName);
+        const tracker = getExerciseTracker(exerciseName);
 
         if (tracker) {
 
-            if (!canTrackSteps) {
-
-                autoFillTrackedWorkout(exerciseName);
-
-            }
+            autoFillTrackedWorkout(exerciseName);
 
             return;
 
@@ -5469,23 +5404,19 @@ muscleChips.forEach(chip => {
 
         // The decision must feel immediate. A background refresh may still be
         // in flight, but it must never make the Pushups/Pullups chip inert.
-        openExerciseTrackingChoice(trackedExerciseName);
+        openExerciseTrackingChoice(exerciseName);
 
         if (!exerciseTrackersLoaded) {
 
             loadExerciseTrackers()
                 .then(() => {
 
-                    const refreshedTracker = getExerciseTracker(trackedExerciseName);
+                    const refreshedTracker = getExerciseTracker(exerciseName);
 
                     if (refreshedTracker) {
 
                         exerciseTrackingChoiceModal.style.display = "none";
-                        if (!canTrackSteps) {
-
-                            autoFillTrackedWorkout(exerciseName);
-
-                        }
+                        autoFillTrackedWorkout(exerciseName);
 
                     }
 

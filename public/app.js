@@ -194,7 +194,7 @@ async function restoreAthleteSelection() {
 
             sessionStorage.setItem("gymPactSelectedAthleteId", athlete.id);
             localStorage.setItem("currentUser", athlete.display_name);
-            window.location.href = "dashboard.html?build=fulfilled-card-v2";
+            window.location.href = "dashboard.html?build=daily-steps-v3";
             return;
 
         }
@@ -341,7 +341,7 @@ userCards.forEach(card => {
             sessionStorage.setItem("gymPactSelectedAthleteId", data.athlete.id);
             localStorage.setItem("currentUser", data.athlete.display_name);
 
-            window.location.href = "dashboard.html?build=fulfilled-card-v2";
+            window.location.href = "dashboard.html?build=daily-steps-v3";
 
         } catch (error) {
 
