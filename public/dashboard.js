@@ -969,7 +969,11 @@ function appendWeeklyFulfilledCard(container, candidate, dismissalKey) {
     requirements.hidden = true;
     const requirementHead = document.createElement("div");
     requirementHead.className = "weekly-fulfilled-requirement-head";
-    requirementHead.append("Requirements", ...participants.slice(0, 2).map(participant => participant.displayName || "Participant"));
+    ["Requirements", ...participants.slice(0, 2).map(participant => participant.displayName || "Participant")].forEach(text => {
+        const cell = document.createElement("span");
+        cell.textContent = text;
+        requirementHead.appendChild(cell);
+    });
     requirements.appendChild(requirementHead);
     requirementTypes.forEach(type => {
         const row = document.createElement("div");
