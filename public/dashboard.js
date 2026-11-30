@@ -4050,7 +4050,10 @@ function renderHomeMonthPact() {
 
     const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
 
-    if (monthlyPact?.status === "active") {
+    // Home always opens the Home-scoped pact detail for a finalized pact too.
+    // Sending a completed pact to the Month tab made the card's destination
+    // change after the user achieved their goal.
+    if (monthlyPact && ["active", "completed", "failed"].includes(monthlyPact.status)) {
 
         const own = monthlyPact.commitments.find(item => item.userId === athleteId);
         if (!own) return;
