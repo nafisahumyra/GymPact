@@ -898,11 +898,29 @@ function appendWeeklyRenewalPrompt(container) {
     });
     const actions = document.createElement("div"); actions.className = "weekly-renewal-actions";
     const plan = document.createElement("button"); plan.type = "button"; plan.textContent = "Plan next week"; plan.addEventListener("click", () => openWeeklyPactWizard({ renewal: true }));
-    const later = document.createElement("button"); later.type = "button"; later.className = "weekly-renewal-later"; later.textContent = "Not now"; later.addEventListener("click", () => { localStorage.setItem(dismissalKey, "1"); panel.remove(); });
+    const later = document.createElement("button"); later.type = "button"; later.className = "weekly-renewal-later"; later.textContent = "Not now"; later.addEventListener("click", () => {
+        localStorage.setItem(dismissalKey, "1");
+        // Once dismissed, restore the ordinary new-pact shortcut rather than
+        // leaving its former outer wrapper behind.
+        renderCurrentChallenge(null);
+    });
     actions.append(plan, later); panel.append(title, dates, results, actions); container.append(panel);
 }
 
 function renderNextWeekPactCard() {
+
+    const renewalDismissalKey = weeklyRenewalCandidate
+        ? weeklyRenewalDismissalKey(weeklyRenewalCandidate.id)
+        : null;
+
+    // An available renewal has its own complete card. It deliberately does
+    // not share the ordinary empty-week wrapper, which otherwise repeats the
+    // next-week date and creation action around the result summary.
+    if (weeklyRenewalCandidate && renewalDismissalKey && !localStorage.getItem(renewalDismissalKey)) {
+        currentChallengeContainer.classList.add("home-weekly-renewal-host");
+        appendWeeklyRenewalPrompt(currentChallengeContainer);
+        return;
+    }
 
     const title = document.createElement("h4");
     const range = document.createElement("h4");
@@ -918,7 +936,6 @@ function renderNextWeekPactCard() {
     create.textContent = "+ Create Week Pact";
     create.addEventListener("click", startWeeklyPact);
     currentChallengeContainer.append(title, range, create);
-    appendWeeklyRenewalPrompt(currentChallengeContainer);
 
 }
 
@@ -3391,7 +3408,7 @@ function renderProgressRace() {
 function renderCurrentChallenge(challenge) {
 
     currentChallengeContainer.innerHTML = "";
-    currentChallengeContainer.classList.remove("home-cycle-empty", "home-cycle-compact", "home-weekly-pact-host");
+    currentChallengeContainer.classList.remove("home-cycle-empty", "home-cycle-compact", "home-weekly-pact-host", "home-weekly-renewal-host");
 
 
     if (!challenge) {
