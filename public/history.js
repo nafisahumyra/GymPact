@@ -20,6 +20,9 @@ const monthlyPactHistoryTab = document.getElementById("monthly-pact-history-tab"
 const historyPhotoDialog = document.getElementById("history-photo-dialog");
 const historyPhotoFull = document.getElementById("history-photo-full");
 const closeHistoryPhotoButton = document.getElementById("close-history-photo");
+const monthlyHistoryJourneyDialog = document.getElementById("monthly-history-journey-dialog");
+const monthlyHistoryJourneyContent = document.getElementById("monthly-history-journey-content");
+const closeMonthlyHistoryJourneyButton = document.getElementById("close-monthly-history-journey");
 const historyQuickActionToggle = document.getElementById("history-quick-action-toggle");
 const historyQuickActionMenu = document.getElementById("history-quick-action-menu");
 const historyQuickActionBackdrop = document.getElementById("history-quick-action-backdrop");
@@ -104,6 +107,11 @@ function openHistoryPhoto(photo) {
 closeHistoryPhotoButton.addEventListener("click", () => historyPhotoDialog.close());
 historyPhotoDialog.addEventListener("click", event => {
     if (event.target === historyPhotoDialog) historyPhotoDialog.close();
+});
+
+closeMonthlyHistoryJourneyButton.addEventListener("click", () => monthlyHistoryJourneyDialog.close());
+monthlyHistoryJourneyDialog.addEventListener("click", event => {
+    if (event.target === monthlyHistoryJourneyDialog) monthlyHistoryJourneyDialog.close();
 });
 
 
@@ -469,6 +477,106 @@ function createPactHistoryParticipant(nameText, outcome, { outcomeBeforeName = f
 
 }
 
+function formatJourneyDate(date) {
+    return new Intl.DateTimeFormat(undefined, {
+        timeZone: "America/New_York", month: "short", day: "numeric"
+    }).format(new Date(`${date}T12:00:00Z`));
+}
+
+function sortJourneyEntries(entries) {
+    return [...entries].sort((left, right) => {
+        const rightKey = `${right.date}|${right.createdAt || ""}|${right.id || ""}`;
+        const leftKey = `${left.date}|${left.createdAt || ""}|${left.id || ""}`;
+        return rightKey.localeCompare(leftKey);
+    });
+}
+
+function openMonthlyHistoryJourney(pact) {
+    const commitments = pact.commitments || [];
+    const selectedAthlete = sessionStorage.getItem("gymPactSelectedAthleteId");
+    let selectedId = commitments.find(commitment => commitment.userId === selectedAthlete)?.userId || commitments[0]?.userId;
+    if (!selectedId) return;
+
+    const render = () => {
+        const selected = commitments.find(commitment => commitment.userId === selectedId) || commitments[0];
+        monthlyHistoryJourneyContent.replaceChildren();
+
+        const month = document.createElement("p");
+        month.className = "monthly-history-journey-month";
+        month.textContent = pact.monthLabel;
+
+        const people = document.createElement("div");
+        people.className = "monthly-history-journey-people";
+        people.setAttribute("role", "group");
+        people.setAttribute("aria-label", "Whose journey to view");
+        commitments.forEach(commitment => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = commitment.userId === selectedAthlete ? "You" : commitment.displayName;
+            button.setAttribute("aria-pressed", String(commitment.userId === selected.userId));
+            button.addEventListener("click", () => { selectedId = commitment.userId; render(); });
+            people.appendChild(button);
+        });
+
+        const goal = document.createElement("section");
+        goal.className = "monthly-history-journey-goal";
+        const goalMeta = document.createElement("div");
+        const goalLabel = document.createElement("span");
+        goalLabel.textContent = selected.userId === selectedAthlete ? "Your goal" : `${selected.displayName}’s goal`;
+        const goalStatus = document.createElement("span");
+        goalStatus.className = selected.completedAt ? "is-achieved" : "";
+        goalStatus.textContent = selected.completedByDeadline ? "Achieved" : "Not achieved";
+        const goalText = document.createElement("p");
+        goalText.textContent = selected.goal || "No goal submitted";
+        goalMeta.append(goalLabel, goalStatus);
+        goal.append(goalMeta, goalText);
+
+        const journey = document.createElement("section");
+        journey.className = "monthly-history-journey";
+        const heading = document.createElement("h3");
+        heading.textContent = "Journey";
+        const timeline = document.createElement("ol");
+        const entries = sortJourneyEntries((pact.checkins || []).filter(entry => entry.userId === selected.userId));
+        const events = entries.map((entry, index) => ({ ...entry, kind: "checkin", isLatest: index === 0 }));
+        if (selected.completedAt) {
+            const completionDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(selected.completedAt));
+            events.push({ id: "goal-achieved", date: completionDate, createdAt: selected.completedAt, kind: "achievement" });
+        }
+        sortJourneyEntries(events).forEach(entry => {
+            const item = document.createElement("li");
+            item.className = `monthly-history-journey-event${entry.kind === "achievement" ? " is-achievement" : ""}${entry.isLatest && !selected.completedAt ? " is-latest" : ""}`;
+            const dot = document.createElement("span");
+            dot.className = "monthly-history-journey-dot";
+            dot.setAttribute("aria-hidden", "true");
+            if (entry.kind === "achievement") dot.textContent = "✓";
+            const date = document.createElement("time");
+            date.dateTime = entry.date;
+            date.textContent = formatJourneyDate(entry.date);
+            const text = document.createElement("p");
+            text.textContent = entry.kind === "achievement" ? "Goal achieved" : entry.body;
+            item.append(dot, date, text);
+            timeline.appendChild(item);
+        });
+        const start = document.createElement("li");
+        start.className = "monthly-history-journey-event is-start";
+        const startDot = document.createElement("span");
+        startDot.className = "monthly-history-journey-dot";
+        startDot.setAttribute("aria-hidden", "true");
+        const startDate = document.createElement("time");
+        startDate.dateTime = pact.monthStart;
+        startDate.textContent = formatJourneyDate(pact.monthStart);
+        const startText = document.createElement("p");
+        startText.textContent = "Challenge started";
+        start.append(startDot, startDate, startText);
+        timeline.appendChild(start);
+        journey.append(heading, timeline);
+        monthlyHistoryJourneyContent.append(month, people, goal, journey);
+    };
+
+    render();
+    monthlyHistoryJourneyDialog.showModal();
+}
+
 function createMonthlyHistoryCard(pact) {
 
     const card = document.createElement("article");
@@ -502,7 +610,12 @@ function createMonthlyHistoryCard(pact) {
 
     });
 
-    card.append(createPactHistoryHeader(pact.monthLabel, complete, complete ? "Completed" : "Incomplete"), people);
+    const viewJourney = document.createElement("button");
+    viewJourney.type = "button";
+    viewJourney.className = "monthly-history-view-journey";
+    viewJourney.textContent = "View Journey";
+    viewJourney.addEventListener("click", () => openMonthlyHistoryJourney(pact));
+    card.append(createPactHistoryHeader(pact.monthLabel, complete, complete ? "Completed" : "Incomplete"), people, viewJourney);
     return card;
 
 }

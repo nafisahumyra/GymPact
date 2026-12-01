@@ -1736,6 +1736,36 @@ body.dashboard-page {
 .pact-history-requirement-identity { display: inline-flex; align-items: center; min-width: 0; gap: 8px; }
 .pact-history-requirement-icon { width: 22px; height: 22px; flex: 0 0 22px; object-fit: contain; }
 .pact-history-goal { margin: 9px 0 0; color: #d5dcd6; font-size: .89rem; line-height: 1.5; }
+.monthly-history-view-journey { width: 100%; min-height: 42px; margin-top: 17px; border: 1px solid #435748; border-radius: 10px; background: transparent; color: #d9e5da; font-family: inherit; font-size: .86rem; font-weight: 700; }
+.monthly-history-view-journey:hover, .monthly-history-view-journey:focus-visible { border-color: var(--green); color: var(--green); background: rgba(145,242,100,.07); }
+.monthly-history-journey-dialog { width: min(calc(100vw - 32px), 460px); max-height: min(82vh, 760px); margin: auto; padding: 0; overflow: auto; border: 1px solid #405243; border-radius: 20px; background: #0e1711; color: var(--text); box-shadow: 0 24px 70px rgba(0,0,0,.62); }
+.monthly-history-journey-dialog::backdrop { background: rgba(0,0,0,.74); }
+.monthly-history-journey-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 20px 14px; border-bottom: 1px solid rgba(176,202,181,.16); }
+.monthly-history-journey-dialog-header h2 { margin: 0; font-family: "Source Sans 3", system-ui, sans-serif; font-size: 1.28rem; font-weight: 600; }
+.monthly-history-journey-dialog-header button { min-height: 34px; padding: 5px 9px; border: 0; background: transparent; color: #b7c7b9; font: inherit; font-size: .82rem; }
+#monthly-history-journey-content { padding: 18px 20px 26px; }
+.monthly-history-journey-month { margin: 0 0 16px; color: #a7b9aa; font-size: .86rem; }
+.monthly-history-journey-people { display: flex; gap: 8px; margin-bottom: 16px; }
+.monthly-history-journey-people button { min-height: 34px; padding: 5px 12px; border: 1px solid #405243; border-radius: 999px; background: transparent; color: #bbc9bd; font: inherit; font-size: .82rem; }
+.monthly-history-journey-people button[aria-pressed="true"] { border-color: rgba(145,242,100,.5); background: rgba(145,242,100,.12); color: #dff0de; }
+.monthly-history-journey-goal { padding: 15px; border: 1px solid #38503d; border-radius: 14px; background: rgba(27,43,31,.64); }
+.monthly-history-journey-goal > div { display: flex; justify-content: space-between; gap: 12px; color: #afc2b2; font-size: .75rem; font-weight: 600; }
+.monthly-history-journey-goal > div span:last-child { color: #bec9c0; font-weight: 400; }
+.monthly-history-journey-goal > div span.is-achieved { color: var(--green); }
+.monthly-history-journey-goal p { margin: 8px 0 0; color: #f0f3f0; font-family: "Source Sans 3", system-ui, sans-serif; font-size: 1.1rem; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.monthly-history-journey { margin-top: 24px; }
+.monthly-history-journey h3 { margin: 0 0 16px; color: #edf1ed; font-family: "Source Sans 3", system-ui, sans-serif; font-size: 1.18rem; font-weight: 600; }
+.monthly-history-journey ol { margin: 0; padding: 0; list-style: none; }
+.monthly-history-journey-event { position: relative; min-height: 43px; padding: 0 0 24px 28px; }
+.monthly-history-journey-event:not(:last-child)::after { position: absolute; top: 14px; bottom: 0; left: 6px; width: 1px; background: #3b503e; content: ""; }
+.monthly-history-journey-dot { position: absolute; top: 3px; left: 0; display: grid; place-items: center; box-sizing: border-box; width: 13px; height: 13px; border: 1px solid #829685; border-radius: 50%; background: #15251a; color: #0d170f; font-size: 9px; font-weight: 800; }
+.monthly-history-journey-event.is-latest .monthly-history-journey-dot { border-color: #a2e97b; background: #a2e97b; box-shadow: 0 0 0 4px rgba(162,233,123,.07); }
+.monthly-history-journey-event.is-achievement .monthly-history-journey-dot { border-color: #a2e97b; background: #a2e97b; }
+.monthly-history-journey-event.is-start { min-height: 0; padding-bottom: 0; }
+.monthly-history-journey-event.is-start .monthly-history-journey-dot { border-color: #6d856f; background: #334637; }
+.monthly-history-journey-event time { display: block; color: #e4eee5; font-size: .82rem; font-weight: 500; }
+.monthly-history-journey-event p { margin: 5px 0 0; color: #afc1b1; font-size: .88rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.monthly-history-journey-event.is-start p { color: #95a998; font-size: .8rem; }
 .pact-history-wager { margin-top: 17px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,.09); }
 .pact-history-section-label { margin: 0; color: var(--muted); font-size: .71rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .pact-history-wager-type { margin: 7px 0 0; color: var(--muted); font-size: .78rem; font-weight: 700; }

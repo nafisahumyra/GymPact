@@ -12,12 +12,12 @@
     <link rel="apple-touch-icon" sizes="180x180" href="assets/gp-images/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css?v=app-background-2">
-    <link rel="stylesheet" href="dashboard.css?v=track-tab-v1">
+    <link rel="stylesheet" href="dashboard.css?v=monthly-history-journey-v1">
 
 </head>
 
 
-<body data-protected-page data-protected-script="history.js?v=track-tab-v1">
+<body data-protected-page data-protected-script="history.js?v=monthly-history-journey-v1">
 
 
 <main class="dashboard-container history-page">
@@ -95,6 +95,14 @@
     <dialog id="history-photo-dialog" class="history-photo-dialog">
         <button id="close-history-photo" class="history-photo-close" type="button" aria-label="Close photo">Close</button>
         <img id="history-photo-full" alt="">
+    </dialog>
+
+    <dialog id="monthly-history-journey-dialog" class="monthly-history-journey-dialog" aria-labelledby="monthly-history-journey-title">
+        <div class="monthly-history-journey-dialog-header">
+            <h2 id="monthly-history-journey-title">Journey</h2>
+            <button id="close-monthly-history-journey" type="button">Close</button>
+        </div>
+        <div id="monthly-history-journey-content"></div>
     </dialog>
 
 
