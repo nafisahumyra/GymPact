@@ -1043,6 +1043,49 @@ function appendWeeklyRenewalPrompt(container) {
     actions.append(plan, later); panel.append(title, dates, results, actions); container.append(panel);
 }
 
+function createHomeEmptyPactCard({ title, date, onClick }) {
+    const card = document.createElement("button");
+    const border = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    const copy = document.createElement("span");
+    const heading = document.createElement("strong");
+    const dateLine = document.createElement("span");
+    const status = document.createElement("span");
+    const plus = document.createElement("span");
+
+    card.type = "button";
+    card.className = "home-empty-pact-card";
+    card.setAttribute("aria-label", `Create ${title.toLowerCase()} for ${date}. No pact set yet.`);
+    border.classList.add("home-empty-pact-border");
+    border.setAttribute("viewBox", "0 0 400 116");
+    border.setAttribute("preserveAspectRatio", "none");
+    border.setAttribute("aria-hidden", "true");
+    rect.setAttribute("x", "1");
+    rect.setAttribute("y", "1");
+    rect.setAttribute("width", "398");
+    rect.setAttribute("height", "114");
+    rect.setAttribute("rx", "20");
+    rect.setAttribute("fill", "none");
+    rect.setAttribute("stroke", "currentColor");
+    rect.setAttribute("stroke-width", "2");
+    rect.setAttribute("stroke-dasharray", "11 8");
+    rect.setAttribute("vector-effect", "non-scaling-stroke");
+    border.appendChild(rect);
+    copy.className = "home-empty-pact-copy";
+    heading.textContent = title;
+    dateLine.className = "home-empty-pact-date";
+    dateLine.textContent = date;
+    status.className = "home-empty-pact-status";
+    status.textContent = "No pact set yet";
+    plus.className = "home-empty-pact-plus";
+    plus.setAttribute("aria-hidden", "true");
+    plus.textContent = "+";
+    copy.append(heading, dateLine, status);
+    card.append(border, copy, plus);
+    card.addEventListener("click", onClick);
+    return card;
+}
+
 function renderNextWeekPactCard() {
 
     const renewalDismissalKey = weeklyRenewalCandidate
@@ -1058,20 +1101,12 @@ function renderNextWeekPactCard() {
         return;
     }
 
-    const title = document.createElement("h4");
-    const range = document.createElement("h4");
-    const create = document.createElement("button");
-
-    currentChallengeContainer.classList.add("home-cycle-empty", "home-cycle-compact");
-    title.className = "home-cycle-kicker";
-    title.textContent = "Weekly pact";
-    range.className = "home-cycle-date";
-    range.textContent = getNextWeekPactRange();
-    create.className = "home-cycle-action";
-    create.type = "button";
-    create.textContent = "+ Create Week Pact";
-    create.addEventListener("click", startWeeklyPact);
-    currentChallengeContainer.append(title, range, create);
+    currentChallengeContainer.classList.add("home-empty-pact-host");
+    currentChallengeContainer.appendChild(createHomeEmptyPactCard({
+        title: "Weekly pact",
+        date: getNextWeekPactRange(),
+        onClick: startWeeklyPact
+    }));
 
 }
 
@@ -3544,7 +3579,7 @@ function renderProgressRace() {
 function renderCurrentChallenge(challenge) {
 
     currentChallengeContainer.innerHTML = "";
-    currentChallengeContainer.classList.remove("home-cycle-empty", "home-cycle-compact", "home-weekly-pact-host", "home-weekly-renewal-host");
+    currentChallengeContainer.classList.remove("home-cycle-empty", "home-cycle-compact", "home-empty-pact-host", "home-weekly-pact-host", "home-weekly-renewal-host");
 
 
     if (!challenge) {
@@ -4078,22 +4113,11 @@ function renderHomeMonthPact() {
         const label = monthlyCandidate?.candidateLabel || new Intl.DateTimeFormat(undefined, {
             timeZone: "America/New_York", month: "long", year: "numeric"
         }).format(new Date(`${candidateMonth}T12:00:00Z`));
-        const card = document.createElement("section");
-        const copy = document.createElement("div");
-        const title = document.createElement("h3");
-        const month = document.createElement("p");
-        const create = document.createElement("button");
-
-        card.className = "home-month-create-card";
-        title.textContent = "Monthly pact";
-        month.textContent = label;
-        create.type = "button";
-        create.className = "home-cycle-action home-month-create-button";
-        create.textContent = "+ Create monthly pact";
-        create.setAttribute("aria-label", `Create Monthly pact for ${label}`);
-        create.addEventListener("click", openMonthlyCreate);
-        copy.append(title, month);
-        card.append(copy, create);
+        const card = createHomeEmptyPactCard({
+            title: "Monthly pact",
+            date: label,
+            onClick: openMonthlyCreate
+        });
         homeMonthPactContent.appendChild(card);
         return;
     }
