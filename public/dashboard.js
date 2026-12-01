@@ -4073,6 +4073,31 @@ function renderHomeMonthPact() {
 
     }
 
+    if (!monthlyPact) {
+        const candidateMonth = monthlyCandidate?.candidateMonth || `${currentMonthDate().year}-${currentMonthDate().month}-01`;
+        const label = monthlyCandidate?.candidateLabel || new Intl.DateTimeFormat(undefined, {
+            timeZone: "America/New_York", month: "long", year: "numeric"
+        }).format(new Date(`${candidateMonth}T12:00:00Z`));
+        const card = document.createElement("section");
+        const copy = document.createElement("div");
+        const title = document.createElement("h3");
+        const month = document.createElement("p");
+        const create = document.createElement("button");
+
+        card.className = "home-month-create-card";
+        title.textContent = "Monthly pact";
+        month.textContent = label;
+        create.type = "button";
+        create.className = "home-cycle-action home-month-create-button";
+        create.textContent = "+ Create monthly pact";
+        create.setAttribute("aria-label", `Create Monthly pact for ${label}`);
+        create.addEventListener("click", openMonthlyCreate);
+        copy.append(title, month);
+        card.append(copy, create);
+        homeMonthPactContent.appendChild(card);
+        return;
+    }
+
     const card = document.createElement("button");
     const title = document.createElement("span");
     const meta = document.createElement("span");
@@ -4087,23 +4112,7 @@ function renderHomeMonthPact() {
     chevron.setAttribute("aria-hidden", "true");
     chevron.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-    if (!monthlyPact) {
-
-        const label = monthlyCandidate?.candidateLabel || new Intl.DateTimeFormat(undefined, {
-            timeZone: "America/New_York",
-            month: "long",
-            year: "numeric"
-        }).format(new Date(`${currentMonthDate().year}-${currentMonthDate().month}-01T12:00:00Z`));
-        const monthName = new Intl.DateTimeFormat(undefined, {
-            timeZone: "America/New_York",
-            month: "long"
-        }).format(new Date(`${currentMonthDate().year}-${currentMonthDate().month}-01T12:00:00Z`));
-
-        meta.textContent = `${monthName} · Start a pact`;
-        card.setAttribute("aria-label", `Create Monthly pact for ${label}`);
-        card.addEventListener("click", openMonthlyCreate);
-
-    } else {
+    {
 
         const statusLabels = {
             active: "Active",
