@@ -63,7 +63,9 @@ button {
     transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease, opacity .18s ease;
 }
 
-button:hover:not(:disabled) {
+/* Components own their visual hover state. Keeping the default treatment to
+   unclassed buttons prevents it from repainting card-sized button surfaces. */
+button:not([class]):hover:not(:disabled) {
     background: #a7ff80;
     color: #071006;
     box-shadow: 0 0 22px var(--green-shadow);
