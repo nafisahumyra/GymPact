@@ -29,11 +29,16 @@
             <header class="gp-monthly-wizard__header"><span>${state.creator ? "New monthly pact" : "Review monthly pact"}</span><span class="gp-monthly-wizard__step-count"></span></header>
             <div class="gp-monthly-wizard__steps" aria-label="Setup progress"><span></span><span></span><span></span><span></span></div>
             <form novalidate>
-                <section data-step="0"><p class="gp-monthly-wizard__eyebrow">THE AGREEMENT</p><h2>What are you<br>working toward?</h2>
+                <section data-step="0"><div data-creator-only><p class="gp-monthly-wizard__eyebrow">THE AGREEMENT</p><h2>What are you<br>working toward?</h2>
                     <label>Pact month<input data-field="month" type="month" readonly></label>
-                    <div data-creator-only><label>Your goal<textarea data-field="goal" rows="2" placeholder="Run a mile in 10 minutes."></textarea></label><label>Partner<input data-field="partner" readonly></label></div>
-                    <div data-accept-only hidden><label data-partner-goal-label></label><textarea data-field="partner-goal" rows="2" readonly></textarea><label>Your goal<textarea data-field="goal" rows="2" placeholder="Run a mile in 10 minutes."></textarea></label></div>
-                    <label>Shared consequence<textarea data-field="consequence" rows="2" placeholder="What will you both agree to do?"></textarea></label><p class="gp-monthly-wizard__fine" data-agreement-note></p>
+                    <label>Your goal<textarea data-field="goal" rows="2" placeholder="Run a mile in 10 minutes."></textarea></label><label>Partner<input data-field="partner" readonly></label>
+                    <label>Shared consequence<textarea data-field="consequence" rows="2" placeholder="What will you both agree to do?"></textarea></label><p class="gp-monthly-wizard__fine" data-agreement-note></p></div>
+                    <div class="gp-monthly-wizard__acceptance" data-accept-only hidden>
+                        <h2>Pick your challenge</h2><p class="gp-monthly-wizard__acceptance-month" data-accept-month></p>
+                        <div class="gp-monthly-wizard__sender"><div class="gp-monthly-wizard__sender-heading"><span class="gp-monthly-wizard__sender-avatar" data-sender-initials aria-hidden="true"></span><span data-partner-goal-label></span></div><p data-partner-goal></p></div>
+                        <div class="gp-monthly-wizard__acceptance-consequence"><span class="gp-monthly-wizard__acceptance-flag">${icon('<path d="M5 21V4m0 1c4-3 7 3 14 0v10c-7 3-10-3-14 0"/>')}</span><div><p>Shared consequence</p><span data-accept-consequence></span></div></div>
+                        <label class="gp-monthly-wizard__acceptance-goal">Your goal<textarea data-field="goal" rows="3" placeholder="Run a mile in 10 minutes."></textarea></label><p class="gp-monthly-wizard__acceptance-help">Choose the goal you want to work toward this month</p>
+                    </div>
                 </section>
                 <section data-step="1" hidden><p class="gp-monthly-wizard__eyebrow">YOUR GOAL</p><h2>How does your<br>progress work?</h2><p class="gp-monthly-wizard__intro">Choose the approach that fits your goal.</p>
                     <button type="button" class="gp-monthly-wizard__choice" data-goal-type="single_attempt">${targetIcon}<span class="gp-monthly-wizard__choice-copy"><strong>Single attempt</strong><small>Work toward a result in one attempt.</small><em>Example: 5 clean pull-ups in a row</em></span><span class="gp-monthly-wizard__radio"></span></button>
@@ -63,26 +68,31 @@
         const error = root.querySelector(".gp-monthly-wizard__error");
         const close = () => { overlay.remove(); options.onClose?.(); };
         const setError = message => { error.textContent = message || ""; error.hidden = !message; };
-        field("month").value = monthValue(options.monthStart);
-        field("partner").value = options.partnerName || "";
-        field("partner-goal").value = options.partnerGoal || "";
-        root.querySelector("[data-partner-goal-label]").textContent = `${options.partnerName || "Partner"}’s goal`;
         root.querySelector("[data-creator-only]").hidden = !state.creator;
         root.querySelector("[data-accept-only]").hidden = state.creator;
-        if (!state.creator) field("consequence").readOnly = true;
-        root.querySelector("[data-agreement-note]").textContent = state.creator
-            ? "Your partner adds their own goal and tracking preferences when accepting."
-            : "Review the agreement, then choose your own goal and tracking preferences.";
+        if (state.creator) {
+            field("month").value = monthValue(options.monthStart);
+            field("partner").value = options.partnerName || "";
+            field("consequence").value = state.consequence;
+            root.querySelector("[data-agreement-note]").textContent = "Your partner adds their own goal and tracking preferences when accepting.";
+        } else {
+            const senderName = options.partnerName || "Partner";
+            const initials = senderName.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part.charAt(0)).join("").toUpperCase() || "?";
+            root.querySelector("[data-accept-month]").textContent = options.monthLabel || "Monthly pact";
+            root.querySelector("[data-partner-goal-label]").textContent = `${senderName}’s goal`;
+            root.querySelector("[data-sender-initials]").textContent = initials;
+            root.querySelector("[data-partner-goal]").textContent = options.partnerGoal || "—";
+            root.querySelector("[data-accept-consequence]").textContent = state.consequence || "—";
+        }
         root.querySelector("[data-review-note]").textContent = state.creator
             ? "Your partner reviews the agreement, adds their own goal, and signs before the pact becomes active."
             : "Your signature activates the pact once all details are saved.";
         field("goal").value = state.goal;
-        field("consequence").value = state.consequence;
         field("target").value = state.target;
         field("unit").value = state.unit;
         field("starting-value").value = state.startingValue;
 
-        function capture() { state.goal = field("goal").value; state.consequence = field("consequence").value; state.target = field("target").value; state.unit = field("unit").value; state.startingValue = field("starting-value").value; state.initials = field("initials").value.toUpperCase(); }
+        function capture() { state.goal = field("goal").value; if (state.creator) state.consequence = field("consequence").value; state.target = field("target").value; state.unit = field("unit").value; state.startingValue = field("starting-value").value; state.initials = field("initials").value.toUpperCase(); }
         function trackingText() { if (state.trackingMode === "checkins_only") return "Check-ins only · No numeric target"; const prefix = state.goalType === "single_attempt" ? "Single attempt · Current best" : "Cumulative"; return `${prefix}: ${state.startingValue} / ${state.target} ${state.unit} · Check-ins included`; }
         function render() {
             root.querySelectorAll("[data-step]").forEach((page, index) => { page.hidden = index !== state.step; });
