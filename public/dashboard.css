@@ -934,6 +934,7 @@ body.dashboard-page {
 .weekly-fulfilled-later:hover:not(:disabled), .weekly-fulfilled-later:focus-visible { background:transparent; color:#eef2e6; box-shadow:none; transform:none; }
 @media (max-width: 370px) { .weekly-fulfilled-card { padding-inline:14px; } .weekly-fulfilled-card h4 { font-size:24px; letter-spacing:2.4px; } .weekly-fulfilled-team { gap:10px; padding:12px; } .weekly-fulfilled-team-text { padding-left:11px; } .weekly-fulfilled-names { font-size:14px; } }
 .monthly-checkin-visibility { margin: 8px 0 14px !important; color: var(--muted) !important; font-size: .82rem !important; line-height: 1.4 !important; }
+.monthly-progress-optional { color: var(--muted); font-weight: 400; }
 
 .home-month-pact-detail { display: grid; max-width: 760px; padding: max(8px, env(safe-area-inset-top)) 0 calc(132px + env(safe-area-inset-bottom)); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-synthesis: none; }
 .home-month-pact-detail[hidden] { display: none; }
@@ -951,6 +952,14 @@ body.dashboard-page {
 .home-month-journey-goal-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #adbfaa; font-size: 12px; font-weight: 400; line-height: 1.35; }
 .home-month-journey-goal-status { font-size: 11px; white-space: nowrap; }.home-month-journey-goal-status.is-achieved { color: #a3eb7b; }
 .home-month-journey-goal > p { margin: 11px 0 0; color: #edf4e9; font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 20px; font-weight: 500; line-height: 1.45; letter-spacing: normal; overflow-wrap: anywhere; }
+.home-month-journey-progress { margin-top: 21px; }
+.home-month-journey-progress-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; color: #b4c0ad; font-size: 13px; line-height: 1.3; }
+.home-month-journey-progress-meta strong { min-width: 0; color: #edf2e7; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.home-month-journey-progress-meta strong span { color: #a5b49f; font-size: 12px; font-weight: 400; }
+.home-month-journey-progress-track { height: 7px; overflow: hidden; border-radius: 9px; background: #30412f; }
+.home-month-journey-progress-track > span { display: block; width: 0; height: 100%; border-radius: inherit; background: #a0e776; }
+.home-month-journey-progress-update { display: block; min-height: 0; margin: 9px 0 0 auto; padding: 5px 0; border: 0; background: transparent; color: #b6e99b; font: 500 12px/1 Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; box-shadow: none; }
+.home-month-journey-progress-update:hover:not(:disabled), .home-month-journey-progress-update:focus-visible { background: transparent; color: #e0f6d2; box-shadow: none; transform: none; }
 .home-month-journey > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 25px; }
 .home-month-journey h3 { margin: 0; color: var(--text); font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 22px; font-weight: 600; line-height: 1.3; letter-spacing: normal; }
 .home-month-journey-add { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 10px 12px; border: 1px solid #4b6940; border-radius: 11px; background: #273d25; color: #c6efac; font: 500 12px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; box-shadow: none; white-space: nowrap; }
@@ -960,6 +969,7 @@ body.dashboard-page {
 .home-month-journey-dot { position: absolute; top: 5px; left: 0; box-sizing: border-box; width: 13px; height: 13px; border: 1px solid #83987a; border-radius: 50%; background: #15261a; }.home-month-journey-event.is-latest:not(.is-start) .home-month-journey-dot { border-color: #a2e97b; background: #a2e97b; box-shadow: 0 0 0 4px #a2e97b12; }.home-month-journey-event.is-start { padding-bottom: 0; }.home-month-journey-event.is-start .home-month-journey-dot { border-color: #6d8564; background: #33462f; }
 .home-month-journey-event.is-achievement .home-month-journey-dot { display: grid; place-items: center; border-color: #92e867; background: #92e867; color: #10200e; font-size: 9px; font-weight: 700; line-height: 1; }.home-month-journey-event.is-achievement p { color: #b7e5a4; font-weight: 500; }
 .home-month-journey-event time { display: block; color: #e4eedf; font-size: 14px; font-weight: 500; }.home-month-journey-event p { margin: 6px 0 0; color: #afc1aa; font-size: 14px; font-weight: 400; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }.home-month-journey-event.is-start p { color: #99af93; font-size: 13px; }
+.home-month-journey-event .home-month-journey-progress-entry { color: #dce8d5; font-weight: 500; line-height: 1.5; }.home-month-journey-event .home-month-journey-entry-note { margin-top: 5px; color: #aab9a4; font-family: "Source Sans 3", system-ui, sans-serif; font-size: 15px; line-height: 1.5; }
 .home-month-detail-consequence { display: flex; gap: 12px; margin-top: 38px; padding: 22px 4px; }
 .home-month-detail-consequence > span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: rgba(206, 80, 70, .16); color: #ef766c; }
 .home-month-detail-consequence > span svg { width: 21px; height: 21px; }

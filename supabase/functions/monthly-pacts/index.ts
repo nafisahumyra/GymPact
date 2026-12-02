@@ -49,7 +49,7 @@ async function mapPact(admin: ReturnType<typeof getAdminClient>, pact: any) {
     .eq("monthly_pact_id", pact.id).order("signed_at");
   if (error) throw error;
   const { data: checkins, error: checkinsError } = await admin.from("monthly_pact_checkins")
-    .select("id, user_id, checkin_date, body, created_at, users(display_name)")
+    .select("id, user_id, checkin_date, body, note, entry_kind, reported_progress, created_at, users(display_name)")
     .eq("monthly_pact_id", pact.id).order("created_at");
   if (checkinsError) throw checkinsError;
   const { data: participants, error: participantsError } = await admin.from("users")
@@ -69,7 +69,7 @@ async function mapPact(admin: ReturnType<typeof getAdminClient>, pact: any) {
       proofPath: item.proof_path
     })),
     participants: (participants ?? []).map(item => ({ userId: item.id, displayName: item.display_name ?? "GymPact athlete" })),
-    checkins: (checkins ?? []).map((item: any) => ({ id: item.id, userId: item.user_id, displayName: item.users?.display_name ?? "GymPact athlete", date: item.checkin_date, body: item.body, createdAt: item.created_at })),
+    checkins: (checkins ?? []).map((item: any) => ({ id: item.id, userId: item.user_id, displayName: item.users?.display_name ?? "GymPact athlete", date: item.checkin_date, body: item.body, note: item.note, entryKind: item.entry_kind ?? "checkin", reportedProgress: item.reported_progress, createdAt: item.created_at })),
   };
 }
 
@@ -181,7 +181,7 @@ serve(async request => {
       if (pact.status !== "active" || !text || date < pact.month_start || date > monthEnd(pact.month_start) || date > today) return json({ error: "Check-ins are available only on active Pact days." }, request, 400);
       if (!session.athlete_id || body.userId !== session.athlete_id || ![pact.created_by, pact.recipient_id].includes(body.userId)) return json({ error: "Not a Pact participant." }, request, 403);
       const { data: existing, error: existingError } = await admin.from("monthly_pact_checkins")
-        .select("id").eq("monthly_pact_id", pact.id).eq("user_id", body.userId).eq("checkin_date", date)
+        .select("id").eq("monthly_pact_id", pact.id).eq("user_id", body.userId).eq("checkin_date", date).eq("entry_kind", "checkin")
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (existingError) throw existingError;
       const result = existing
@@ -189,6 +189,27 @@ serve(async request => {
         : await admin.from("monthly_pact_checkins").insert({ monthly_pact_id: pact.id, user_id: body.userId, checkin_date: date, body: text });
       if (result.error) throw result.error;
       return json({ checkinSaved: true, checkinUpdated: Boolean(existing) }, request, existing ? 200 : 201);
+    }
+    if (action === "progress") {
+      const local = localDateParts();
+      const date = `${local.year}-${String(local.month).padStart(2, "0")}-${String(local.day).padStart(2, "0")}`;
+      const value = typeof body.reportedProgress === "number" ? body.reportedProgress : Number(body.reportedProgress);
+      const note = typeof body.note === "string" ? body.note.trim() : "";
+      if (pact.status !== "active" || date < pact.month_start || date > monthEnd(pact.month_start)) return json({ error: "Progress updates are available only on active Pact days." }, request, 400);
+      if (!session.athlete_id || body.userId !== session.athlete_id || ![pact.created_by, pact.recipient_id].includes(body.userId)) return json({ error: "Only the goal owner can update this progress." }, request, 403);
+      if (!Number.isFinite(value) || value < 0 || note.length > 1000) return json({ error: "Enter a finite progress value of zero or more." }, request, 400);
+      const { data: commitment, error: commitmentError } = await admin.from("monthly_pact_commitments")
+        .select("goal_type, tracking_mode, target, unit, completed_at").eq("monthly_pact_id", pact.id).eq("user_id", body.userId).maybeSingle();
+      if (commitmentError) throw commitmentError;
+      if (!commitment || commitment.completed_at || commitment.tracking_mode !== "track" || !Number.isFinite(Number(commitment.target)) || Number(commitment.target) <= 0 || !commitment.unit) return json({ error: "Numeric tracking is not available for this goal." }, request, 409);
+      const label = commitment.goal_type === "cumulative" ? "Progress" : "Current best";
+      const bodyText = `${label} updated to ${value.toLocaleString("en-US", { maximumFractionDigits: 8 })} / ${Number(commitment.target).toLocaleString("en-US", { maximumFractionDigits: 8 })} ${commitment.unit}`;
+      const { error: saveError } = await admin.rpc("record_monthly_numeric_progress", {
+        p_monthly_pact_id: pact.id, p_user_id: body.userId, p_checkin_date: date,
+        p_reported_progress: value, p_body: bodyText, p_note: note || null
+      });
+      if (saveError) throw saveError;
+      return json({ progressSaved: true }, request, 201);
     }
     return json({ error: "Unknown action." }, request, 400);
   } catch (error) {

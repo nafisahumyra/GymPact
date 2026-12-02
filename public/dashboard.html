@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="assets/gp-images/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css?v=component-hover-v1">
-    <link rel="stylesheet" href="dashboard.css?v=renewal-session-v1">
+    <link rel="stylesheet" href="dashboard.css?v=monthly-progress-v1">
     <link rel="stylesheet" href="monthly-pact-wizard.css?v=7">
     <link rel="stylesheet" href="weekly-pact-wizard.css?v=6">
 </head>
@@ -496,6 +496,21 @@
                 <button id="save-monthly-checkin" type="button">Save check-in</button>
             </div>
         </div>
+    </div>
+
+    <div id="monthly-progress-modal" class="modal">
+        <form id="monthly-progress-form" class="modal-content exercise-modal-content" novalidate>
+            <h2 id="monthly-progress-title">Update progress</h2>
+            <label id="monthly-progress-value-label" for="monthly-progress-value">Progress</label>
+            <input id="monthly-progress-value" type="number" inputmode="decimal" min="0" step="any" required>
+            <label for="monthly-progress-note">Note <span class="monthly-progress-optional">(optional)</span></label>
+            <textarea id="monthly-progress-note" maxlength="1000" rows="3" placeholder="How did it go?"></textarea>
+            <p id="monthly-progress-error" class="exercise-form-error" role="alert" hidden></p>
+            <div class="modal-buttons">
+                <button id="cancel-monthly-progress" type="button">Cancel</button>
+                <button id="save-monthly-progress" type="submit">Save update</button>
+            </div>
+        </form>
     </div>
 
     <div id="monthly-completion-modal" class="modal">

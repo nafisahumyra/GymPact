@@ -138,6 +138,7 @@ let monthlySelectedDate = null;
 let monthlySelectedPactId = null;
 let monthlyCheckinPopover = null;
 let monthlyCheckinPopoverDismiss = null;
+let monthlyProgressCommitmentId = null;
 const exerciseTrackersContainer = document.getElementById("exercise-trackers");
 const removeExerciseTrackerModal = document.getElementById("remove-exercise-tracker-modal");
 const removeExerciseTrackerCopy = document.getElementById("remove-exercise-tracker-copy");
@@ -3995,6 +3996,23 @@ function canAddMonthlyJourneyCheckin(participantId) {
         && today <= monthlyPact.monthEnd;
 }
 
+function isNumericMonthlyGoal(commitment) {
+    return commitment?.trackingMode === "track"
+        && Number.isFinite(Number(commitment.target))
+        && Number(commitment.target) > 0
+        && typeof commitment.unit === "string"
+        && commitment.unit.trim().length > 0;
+}
+
+function formatMonthlyProgressNumber(value) {
+    return Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 8 });
+}
+
+function canUpdateMonthlyProgress(participantId) {
+    return canAddMonthlyJourneyCheckin(participantId)
+        && isNumericMonthlyGoal(monthlyPact?.commitments?.find(item => item.userId === participantId));
+}
+
 function renderHomeMonthPactDetail() {
     if (!monthlyPact || !homeMonthPactDetail || !homeMonthPactDetailOpen) return;
     const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
@@ -4019,6 +4037,23 @@ function renderHomeMonthPactDetail() {
     const goalLabel = document.createElement("span"); goalLabel.textContent = selected.userId === athleteId ? "Your goal" : `${selected.displayName}’s goal`;
     const goalStatus = document.createElement("span"); goalStatus.className = `home-month-journey-goal-status${selected.completedAt ? " is-achieved" : ""}`; goalStatus.textContent = selected.completedAt ? "Achieved" : "In progress";
     const goalText = document.createElement("p"); goalText.textContent = selected.goal; goalMeta.append(goalLabel, goalStatus); goal.append(goalMeta, goalText);
+    if (isNumericMonthlyGoal(selected)) {
+        const reported = Number(selected.reportedProgress ?? 0);
+        const target = Number(selected.target);
+        const label = selected.goalType === "cumulative" ? "Progress" : "Current best";
+        const progress = document.createElement("div"); progress.className = "home-month-journey-progress";
+        const progressMeta = document.createElement("div"); progressMeta.className = "home-month-journey-progress-meta";
+        const progressLabel = document.createElement("span"); progressLabel.textContent = label;
+        const progressValue = document.createElement("strong"); progressValue.append(document.createTextNode(`${formatMonthlyProgressNumber(reported)} `)); const targetValue = document.createElement("span"); targetValue.textContent = `/ ${formatMonthlyProgressNumber(target)} ${selected.unit}`; progressValue.appendChild(targetValue);
+        progressMeta.append(progressLabel, progressValue);
+        const track = document.createElement("div"); track.className = "home-month-journey-progress-track"; track.setAttribute("role", "progressbar"); track.setAttribute("aria-label", `${label}: ${formatMonthlyProgressNumber(reported)} of ${formatMonthlyProgressNumber(target)} ${selected.unit}`); track.setAttribute("aria-valuemin", "0"); track.setAttribute("aria-valuemax", String(target)); track.setAttribute("aria-valuenow", String(reported));
+        const fill = document.createElement("span"); fill.style.width = `${Math.max(0, Math.min(100, (reported / target) * 100))}%`; track.appendChild(fill);
+        progress.append(progressMeta, track);
+        if (canUpdateMonthlyProgress(selected.userId)) {
+            const update = document.createElement("button"); update.type = "button"; update.className = "home-month-journey-progress-update"; update.textContent = "Update"; update.addEventListener("click", () => openMonthlyProgressUpdate(selected)); progress.appendChild(update);
+        }
+        goal.appendChild(progress);
+    }
 
     const journey = document.createElement("section"); journey.className = "home-month-journey";
     const journeyHead = document.createElement("header"); const journeyTitle = document.createElement("h3"); journeyTitle.textContent = "Journey"; journeyHead.appendChild(journeyTitle);
@@ -4026,7 +4061,7 @@ function renderHomeMonthPactDetail() {
     const timeline = document.createElement("ol"); timeline.className = "home-month-journey-timeline"; timeline.setAttribute("aria-label", "Monthly check-ins");
     const entries = sortMonthlyJourneyEntries((monthlyPact.checkins || []).filter(entry => entry.userId === selected.userId));
     const completionDate = selected.completedAt ? getCalendarDayInGymPactTimeZone(selected.completedAt) : null;
-    const events = entries.map((entry, index) => ({ ...entry, kind: "checkin", isLatest: index === 0 }));
+    const events = entries.map((entry, index) => ({ ...entry, kind: entry.entryKind === "progress" ? "progress" : "checkin", isLatest: index === 0 }));
     if (completionDate && /^\d{4}-\d{2}-\d{2}$/.test(completionDate)) events.push({ date: completionDate, createdAt: selected.completedAt, id: "goal-achieved", kind: "achievement" });
     sortMonthlyJourneyEntries(events).forEach(entry => {
         const item = document.createElement("li");
@@ -4034,8 +4069,10 @@ function renderHomeMonthPactDetail() {
         const dot = document.createElement("span"); dot.className = "home-month-journey-dot"; dot.setAttribute("aria-hidden", "true");
         if (entry.kind === "achievement") dot.textContent = "✓";
         const date = document.createElement("time"); date.dateTime = entry.date; date.textContent = formatMonthDate(entry.date);
-        const text = document.createElement("p"); text.textContent = entry.kind === "achievement" ? "Goal achieved" : entry.body;
-        item.append(dot, date, text); timeline.appendChild(item);
+        const text = document.createElement("p"); text.className = entry.kind === "progress" ? "home-month-journey-progress-entry" : ""; text.textContent = entry.kind === "achievement" ? "Goal achieved" : entry.body;
+        item.append(dot, date, text);
+        if (entry.kind === "progress" && entry.note) { const note = document.createElement("p"); note.className = "home-month-journey-entry-note"; note.textContent = entry.note; item.appendChild(note); }
+        timeline.appendChild(item);
     });
     const start = document.createElement("li"); start.className = "home-month-journey-event is-start"; const startDot = document.createElement("span"); startDot.className = "home-month-journey-dot"; startDot.setAttribute("aria-hidden", "true"); const startDate = document.createElement("time"); startDate.dateTime = monthlyPact.monthStart; startDate.textContent = formatMonthDate(monthlyPact.monthStart); const startText = document.createElement("p"); startText.textContent = "Challenge started"; start.append(startDot, startDate, startText); timeline.appendChild(start);
     journey.append(journeyHead, timeline);
@@ -4291,13 +4328,26 @@ function openMonthlySign() {
 function openMonthlyCheckin(date) {
     monthlyCheckinDate = date;
     const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
-    const existing = (monthlyPact?.checkins || []).filter(entry => entry.userId === athleteId && entry.date === date)
+    const existing = (monthlyPact?.checkins || []).filter(entry => entry.userId === athleteId && entry.date === date && entry.entryKind !== "progress")
         .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")))[0];
     modal("monthly-checkin-date").textContent = `${formatMonthDate(date)} · Shared with your Pact partner`;
     modal("monthly-checkin-text").value = existing?.body || "";
     modal("save-monthly-checkin").textContent = existing ? "Save changes" : "Save check-in";
     setMonthlyError("monthly-checkin-error");
     modal("monthly-checkin-modal").style.display = "flex";
+}
+
+function openMonthlyProgressUpdate(commitment) {
+    if (!canUpdateMonthlyProgress(commitment?.userId)) return;
+    monthlyProgressCommitmentId = commitment.userId;
+    const label = commitment.goalType === "cumulative" ? "Progress" : "Current best";
+    modal("monthly-progress-title").textContent = `Update ${label.toLowerCase()}`;
+    modal("monthly-progress-value-label").textContent = `${label} · ${commitment.unit}`;
+    modal("monthly-progress-value").value = String(commitment.reportedProgress ?? 0);
+    modal("monthly-progress-note").value = "";
+    setMonthlyError("monthly-progress-error");
+    modal("monthly-progress-modal").style.display = "flex";
+    window.setTimeout(() => modal("monthly-progress-value").focus(), 0);
 }
 function openMonthlyCompletion() { modal("monthly-completion-photo").value = ""; setMonthlyError("monthly-completion-error"); modal("monthly-completion-modal").style.display = "flex"; }
 
@@ -4334,6 +4384,27 @@ modal("cancel-monthly-checkin").addEventListener("click", () => { modal("monthly
 modal("save-monthly-checkin").addEventListener("click", async () => {
     const button = modal("save-monthly-checkin"), body = modal("monthly-checkin-text").value.trim(); if (!body) return setMonthlyError("monthly-checkin-error", "Write a short check-in first.");
     button.disabled = true; try { const { error } = await monthlyRequest("checkin", { pactId: monthlyPact.id, date: monthlyCheckinDate, body }); if (error) throw error; modal("monthly-checkin-modal").style.display = "none"; await loadMonthlyPact(); } catch { setMonthlyError("monthly-checkin-error", "We couldn’t save that check-in. Please try again."); } finally { button.disabled = false; }
+});
+modal("cancel-monthly-progress").addEventListener("click", () => { modal("monthly-progress-modal").style.display = "none"; monthlyProgressCommitmentId = null; });
+modal("monthly-progress-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
+    const commitment = monthlyPact?.commitments?.find(item => item.userId === athleteId);
+    const button = modal("save-monthly-progress");
+    const value = Number(modal("monthly-progress-value").value);
+    const note = modal("monthly-progress-note").value.trim();
+    if (!commitment || monthlyProgressCommitmentId !== athleteId || !canUpdateMonthlyProgress(athleteId)) return setMonthlyError("monthly-progress-error", "This progress update is no longer available.");
+    if (!Number.isFinite(value) || value < 0) return setMonthlyError("monthly-progress-error", "Enter a finite value of zero or more.");
+    button.disabled = true;
+    try {
+        const { data, error } = await monthlyRequest("progress", { pactId: monthlyPact.id, reportedProgress: value, note });
+        if (error || data?.error) throw new Error(data?.error || "We couldn’t save that progress update. Please try again.");
+        modal("monthly-progress-modal").style.display = "none";
+        monthlyProgressCommitmentId = null;
+        await loadMonthlyPact();
+    } catch (saveError) {
+        setMonthlyError("monthly-progress-error", saveError?.message || "We couldn’t save that progress update. Please try again.");
+    } finally { button.disabled = false; }
 });
 modal("cancel-monthly-completion").addEventListener("click", () => { modal("monthly-completion-modal").style.display = "none"; });
 modal("save-monthly-completion").addEventListener("click", async () => {
