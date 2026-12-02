@@ -53,7 +53,13 @@
         document.body.appendChild(overlay);
         const root = overlay.querySelector(".gp-monthly-wizard");
         const form = root.querySelector("form");
-        const field = name => root.querySelector(`[data-field="${name}"]`);
+        // The agreement step contains creator and recipient variants of the
+        // goal field. Always read the currently visible variant so accepting
+        // a pact validates the recipient's entered goal rather than the
+        // hidden creator-only field.
+        const field = name => [...root.querySelectorAll(`[data-field="${name}"]`)]
+            .find(candidate => !candidate.closest("[hidden]"))
+            || root.querySelector(`[data-field="${name}"]`);
         const error = root.querySelector(".gp-monthly-wizard__error");
         const close = () => { overlay.remove(); options.onClose?.(); };
         const setError = message => { error.textContent = message || ""; error.hidden = !message; };
