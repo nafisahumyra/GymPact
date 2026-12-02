@@ -825,7 +825,7 @@ function getNextWeekPactRange() {
 
 function weeklyRenewalDismissalKey(pactId) {
     const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
-    return athleteId && pactId ? `gymPactWeeklyRenewalDismissed:production:${athleteId}:${pactId}` : null;
+    return athleteId && pactId ? `gymPactWeeklyRenewalDeferred:production:${athleteId}:${pactId}` : null;
 }
 
 function createRenewalIcon(path, className = "") {
@@ -1018,7 +1018,7 @@ async function openWeeklyPactWizard({ renewal = false } = {}) {
 function appendWeeklyRenewalPrompt(container) {
     const candidate = weeklyRenewalCandidate;
     const dismissalKey = candidate ? weeklyRenewalDismissalKey(candidate.id) : null;
-    if (!candidate || !dismissalKey || localStorage.getItem(dismissalKey)) return;
+    if (!candidate || !dismissalKey || sessionStorage.getItem(dismissalKey)) return;
     if (candidate.result === "both_completed") {
         appendWeeklyFulfilledCard(container, candidate, dismissalKey);
         return;
@@ -1035,7 +1035,7 @@ function appendWeeklyRenewalPrompt(container) {
     const actions = document.createElement("div"); actions.className = "weekly-renewal-actions";
     const plan = document.createElement("button"); plan.type = "button"; plan.textContent = "Plan next week"; plan.addEventListener("click", () => openWeeklyPactWizard({ renewal: true }));
     const later = document.createElement("button"); later.type = "button"; later.className = "weekly-renewal-later"; later.textContent = "Not now"; later.addEventListener("click", () => {
-        localStorage.setItem(dismissalKey, "1");
+        sessionStorage.setItem(dismissalKey, "1");
         // Once dismissed, restore the ordinary new-pact shortcut rather than
         // leaving its former outer wrapper behind.
         renderCurrentChallenge(null);
@@ -1088,7 +1088,7 @@ function renderNextWeekPactCard() {
     // An available renewal has its own complete card. It deliberately does
     // not share the ordinary empty-week wrapper, which otherwise repeats the
     // next-week date and creation action around the result summary.
-    if (weeklyRenewalCandidate && renewalDismissalKey && !localStorage.getItem(renewalDismissalKey)) {
+    if (weeklyRenewalCandidate && renewalDismissalKey && !sessionStorage.getItem(renewalDismissalKey)) {
         currentChallengeContainer.classList.add("home-weekly-renewal-host");
         appendWeeklyRenewalPrompt(currentChallengeContainer);
         return;
