@@ -92,7 +92,22 @@
         field("unit").value = state.unit;
         field("starting-value").value = state.startingValue;
 
-        function capture() { state.goal = field("goal").value; if (state.creator) state.consequence = field("consequence").value; state.target = field("target").value; state.unit = field("unit").value; state.startingValue = field("starting-value").value; state.initials = field("initials").value.toUpperCase(); }
+        // Persist only the controls on the active step. Once a step is hidden,
+        // both agreement goal variants are hidden too; reading the first one
+        // there would replace the recipient's entered goal with the blank
+        // creator-only field just before signing.
+        function capture() {
+            if (state.step === 0) {
+                state.goal = field("goal").value;
+                if (state.creator) state.consequence = field("consequence").value;
+            }
+            if (state.step === 2) {
+                state.target = field("target").value;
+                state.unit = field("unit").value;
+                state.startingValue = field("starting-value").value;
+            }
+            if (state.step === 3) state.initials = field("initials").value.toUpperCase();
+        }
         function trackingText() { if (state.trackingMode === "checkins_only") return "Check-ins only · No numeric target"; const prefix = state.goalType === "single_attempt" ? "Single attempt · Current best" : "Cumulative"; return `${prefix}: ${state.startingValue} / ${state.target} ${state.unit} · Check-ins included`; }
         function render() {
             root.querySelectorAll("[data-step]").forEach((page, index) => { page.hidden = index !== state.step; });
