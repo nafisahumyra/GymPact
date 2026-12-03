@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { getAdminClient, verifyGymPactSession } from "../_shared/gympact-session.ts";
 import { getDataEnvironment } from "../_shared/data-environment.ts";
-import { addUtcDays, getLocalMidnightUtc, getPactWindow } from "../_shared/pact-requirements.ts";
+import { addUtcDays, getLocalMidnightUtc, getPactLocalDate, getPactWindow } from "../_shared/pact-requirements.ts";
 import { getCorsHeaders } from "../_shared/exercise-tracking.ts";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,7 +51,7 @@ serve(async request => {
       return Response.json({ entries: await list() }, { headers: corsHeaders });
     }
     const localDate = typeof body.localDate === "string" ? body.localDate : "";
-    if (!dateIsEligible(pact, localDate)) return Response.json({ error: "Choose a full local day within this pact." }, { status: 400, headers: corsHeaders });
+    if (!dateIsEligible(pact, localDate) || localDate > getPactLocalDate(new Date())) return Response.json({ error: "Choose a completed local day within this pact." }, { status: 400, headers: corsHeaders });
     const amount = Number(body.amount);
     const note = typeof body.note === "string" ? body.note.trim().slice(0, 1000) || null : null;
     if (!Number.isFinite(amount) || amount <= 0) return Response.json({ error: "Enter an amount greater than zero." }, { status: 400, headers: corsHeaders });
