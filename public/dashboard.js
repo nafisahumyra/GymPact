@@ -936,7 +936,7 @@ function appendWeeklyFulfilledCard(container, candidate, dismissalKey) {
     check.appendChild(createRenewalIcon([{ d: "m5 12 4 4L19 6" }]));
     team.append(avatars, teamText, check);
 
-    const requirementTypes = [...new Set(participants.flatMap(person => (person.requirements || []).map(requirement => requirement.type)))];
+    const requirementsForDisplay = participants[0]?.requirements || [];
     const requirements = document.createElement("div");
     requirements.className = "weekly-fulfilled-requirements";
     requirements.id = requirementsId;
@@ -949,15 +949,15 @@ function appendWeeklyFulfilledCard(container, candidate, dismissalKey) {
         requirementHead.appendChild(cell);
     });
     requirements.appendChild(requirementHead);
-    requirementTypes.forEach(type => {
+    requirementsForDisplay.forEach(requirementDefinition => {
         const row = document.createElement("div");
         row.className = "weekly-fulfilled-requirement-row";
         const label = document.createElement("span");
-        label.textContent = getRequirementLabel(type);
+        label.textContent = getRequirementLabel(requirementDefinition);
         row.appendChild(label);
         participants.slice(0, 2).forEach(participant => {
             const value = document.createElement("span");
-            value.textContent = formatRenewalRequirementResult((participant.requirements || []).find(requirement => requirement.type === type));
+            value.textContent = formatRenewalRequirementResult((participant.requirements || []).find(requirement => (requirement.progressKey || requirement.type) === (requirementDefinition.progressKey || requirementDefinition.type)));
             row.appendChild(value);
         });
         requirements.appendChild(row);
@@ -1030,7 +1030,7 @@ function appendWeeklyRenewalPrompt(container) {
     const results = document.createElement("div"); results.className = "weekly-renewal-results";
     (candidate.results || []).forEach(person => {
         const line = document.createElement("p"); const name = document.createElement("strong"); name.textContent = person.userId === sessionStorage.getItem("gymPactSelectedAthleteId") ? "You" : person.displayName;
-        const details = document.createElement("span"); details.textContent = (person.requirements || []).map(requirement => `${getRequirementLabel(requirement.type)} ${Number(requirement.completed || 0).toLocaleString()}/${Number(requirement.targetAmount || 0).toLocaleString()}`).join(" · ");
+        const details = document.createElement("span"); details.textContent = (person.requirements || []).map(requirement => `${getRequirementLabel(requirement)} ${Number(requirement.completed || 0).toLocaleString()}/${Number(requirement.targetAmount || 0).toLocaleString()}${requirement.unit ? ` ${requirement.unit}` : ""}`).join(" · ");
         line.append(name, details); results.append(line);
     });
     const actions = document.createElement("div"); actions.className = "weekly-renewal-actions";
@@ -1268,15 +1268,17 @@ function appendChallengeDetail(container, title, value) {
 }
 
 
-function getRequirementLabel(type) {
+function getRequirementLabel(requirement) {
 
+    const type = typeof requirement === "string" ? requirement : requirement?.type;
+    if (type === "custom") return requirement?.customName || "Custom goal";
     return { workouts: "Workouts", hiit: "HIIT sessions", steps: "Steps", pushups: "Pushups", pullups: "Pullups" }[type] || type;
 
 }
 
-function getRequirementText(type) {
+function getRequirementText(requirement) {
 
-    return { workouts: "Workouts", hiit: "HIIT sessions", steps: "Steps", pushups: "Pushups", pullups: "Pullups" }[type] || type;
+    return getRequirementLabel(requirement);
 
 }
 
@@ -1317,7 +1319,7 @@ function appendRequirementProgress(container, requirement, displayMode = "defaul
 
     row.classList.add("pact-requirement");
     label.classList.add("pact-requirement-label");
-    score.textContent = `${requirement.completed.toLocaleString()} / ${requirement.targetAmount.toLocaleString()}`;
+    score.textContent = `${requirement.completed.toLocaleString()} / ${requirement.targetAmount.toLocaleString()}${requirement.unit ? ` ${requirement.unit}` : ""}`;
 
     if (displayMode === "pact") {
 
@@ -1328,16 +1330,18 @@ function appendRequirementProgress(container, requirement, displayMode = "defaul
         identity.classList.add("pact-requirement-identity");
         iconFrame.classList.add("pact-requirement-icon-frame");
         icon.classList.add("pact-requirement-icon", `type-${requirement.type}`);
-        icon.src = getRequirementIconPath(requirement.type);
+        const iconPath = getRequirementIconPath(requirement.type);
+        icon.src = iconPath;
         icon.alt = "";
-        text.textContent = getRequirementText(requirement.type);
-        iconFrame.appendChild(icon);
+        text.textContent = getRequirementText(requirement);
+        if (iconPath) iconFrame.appendChild(icon);
+        else iconFrame.textContent = "•";
         identity.append(iconFrame, text);
         label.append(identity, score);
 
     } else {
 
-        text.textContent = getRequirementLabel(requirement.type);
+        text.textContent = getRequirementLabel(requirement);
         label.append(text, score);
 
     }
@@ -1406,7 +1410,7 @@ function appendRequirementTarget(container, requirement, timeframe) {
 
     row.classList.add("pact-requirement", "pact-requirement-target");
     label.classList.add("pact-requirement-label");
-    text.textContent = getRequirementLabel(requirement.type);
+    text.textContent = getRequirementLabel(requirement);
     target.textContent = `${requirement.targetAmount.toLocaleString()} / ${timeframe}`;
     label.append(text, target);
     row.appendChild(label);
@@ -1439,7 +1443,7 @@ function formatRequirementProgress(requirement) {
 
     }
 
-    return `${completed.toLocaleString()} / ${target.toLocaleString()} ${getRequirementLabel(type)}`;
+    return `${completed.toLocaleString()} / ${target.toLocaleString()}${requirement?.unit ? ` ${requirement.unit}` : ""} ${getRequirementLabel(requirement)}`;
 
 }
 
@@ -1461,7 +1465,7 @@ function createHomeRequirementRing(requirement) {
         ? `${Math.round(percentage)}%`
         : `${completed}/${target}`;
     label.className = "home-weekly-pact-requirement-label";
-    label.textContent = getRequirementLabel(requirement.type);
+    label.textContent = getRequirementLabel(requirement);
     ring.appendChild(value);
     item.append(ring, label);
 
@@ -1544,8 +1548,8 @@ function renderPactProgressDetails(challenge) {
     participantList.className = "pact-progress-participants";
     participantList.appendChild(createPactComparisonLegend(participants, selectedAthleteId));
 
-    const requirementTypes = [...new Set(participants.flatMap(participant => (participant.requirements || []).map(requirement => requirement.type)))];
-    requirementTypes.forEach(type => participantList.appendChild(createPactComparisonMetric(type, participants, selectedAthleteId)));
+    const requirementsForDisplay = participants[0]?.requirements || [];
+    requirementsForDisplay.forEach(requirement => participantList.appendChild(createPactComparisonMetric(requirement, participants, selectedAthleteId)));
 
     const wager = document.createElement("section");
     const wagerTitle = document.createElement("h3");
@@ -1619,20 +1623,20 @@ function createPactComparisonLegend(participants, selectedAthleteId) {
 
 }
 
-function createPactComparisonMetric(type, participants, selectedAthleteId) {
+function createPactComparisonMetric(requirementDefinition, participants, selectedAthleteId) {
 
     const metric = document.createElement("section");
     const title = document.createElement("h3");
     const comparison = document.createElement("div");
-    const isSegmented = type === "workouts";
+    const isSegmented = requirementDefinition.type === "workouts";
 
     metric.className = "pact-progress-metric";
-    title.textContent = getRequirementLabel(type);
+    title.textContent = getRequirementLabel(requirementDefinition);
     comparison.className = "pact-progress-comparison";
     participants.slice(0, 2).forEach((participant, index) => {
 
-        const requirement = (participant.requirements || []).find(item => item.type === type);
-        comparison.appendChild(createPactComparisonPerson(requirement, participant, selectedAthleteId, type, isSegmented, index));
+        const requirement = (participant.requirements || []).find(item => (item.progressKey || item.type) === (requirementDefinition.progressKey || requirementDefinition.type));
+        comparison.appendChild(createPactComparisonPerson(requirement, participant, selectedAthleteId, requirementDefinition, isSegmented, index));
 
     });
     metric.append(title, comparison);
@@ -1640,7 +1644,7 @@ function createPactComparisonMetric(type, participants, selectedAthleteId) {
 
 }
 
-function createPactComparisonPerson(requirement, participant, selectedAthleteId, type, useSegments, index) {
+function createPactComparisonPerson(requirement, participant, selectedAthleteId, requirementDefinition, useSegments, index) {
 
     const person = document.createElement("div");
     const value = document.createElement("div");
@@ -1653,10 +1657,10 @@ function createPactComparisonPerson(requirement, participant, selectedAthleteId,
     const displayName = participant.displayName || `Athlete ${index + 1}`;
 
     person.className = `pact-progress-person is-${isYou ? "you" : "partner"}`;
-    person.setAttribute("aria-label", `${displayName}: ${completed.toLocaleString()} of ${targetAmount.toLocaleString()} ${getRequirementLabel(type)}`);
-    value.className = `pact-progress-value${type === "steps" ? " is-steps" : ""}`;
+    person.setAttribute("aria-label", `${displayName}: ${completed.toLocaleString()} of ${targetAmount.toLocaleString()} ${getRequirementLabel(requirementDefinition)}`);
+    value.className = `pact-progress-value${requirementDefinition.type === "steps" ? " is-steps" : ""}`;
     achieved.textContent = completed.toLocaleString();
-    target.textContent = `/ ${targetAmount.toLocaleString()}`;
+    target.textContent = `/ ${targetAmount.toLocaleString()}${requirementDefinition.unit ? ` ${requirementDefinition.unit}` : ""}`;
     value.append(achieved, target);
     person.appendChild(value);
 
@@ -1683,7 +1687,7 @@ function createPactComparisonPerson(requirement, participant, selectedAthleteId,
 
         bar.className = "pact-progress-comparison-bar";
         bar.setAttribute("role", "progressbar");
-        bar.setAttribute("aria-label", `${displayName} ${getRequirementLabel(type)}`);
+        bar.setAttribute("aria-label", `${displayName} ${getRequirementLabel(requirementDefinition)}`);
         bar.setAttribute("aria-valuemin", "0");
         bar.setAttribute("aria-valuemax", String(Math.max(targetAmount, 0)));
         bar.setAttribute("aria-valuenow", String(Math.max(completed, 0)));
@@ -3172,7 +3176,7 @@ function createRaceAvatar(participant, lane) {
 
 function requirementTotal(participant, type) {
 
-    const requirement = participant.requirements?.find(item => item.type === type);
+    const requirement = participant.requirements?.find(item => (item.progressKey || item.type) === type || item.type === type);
 
     return {
         completed: Math.max(0, Number(requirement?.rawCompleted ?? requirement?.completed ?? 0)),
@@ -3188,6 +3192,27 @@ function requirementCopy(type, count) {
     if (type === "steps") return unit;
     return `${unit}${count === 1 ? "" : "s"}`;
 
+}
+
+async function openCustomRequirementEntries(requirement, challenge) {
+    const token = sessionStorage.getItem("gymPactSessionToken");
+    const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
+    if (!token || !athleteId || !requirement?.id || !challenge?.id) return;
+    const escapeMarkup = value => String(value || "").replace(/[&<>'"]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[character]));
+    const existing = document.getElementById("custom-requirement-entries"); existing?.remove();
+    const modal = document.createElement("div");
+    modal.id = "custom-requirement-entries"; modal.className = "modal"; modal.style.display = "flex";
+    modal.innerHTML = `<div class="modal-content custom-requirement-modal"><button class="custom-requirement-close" type="button" aria-label="Close">×</button><h2>${escapeMarkup(requirement.customName || "Custom goal")}</h2><p class="custom-requirement-target">${Number(requirement.rawCompleted ?? requirement.completed ?? 0).toLocaleString()} / ${Number(requirement.targetAmount || 0).toLocaleString()} ${escapeMarkup(requirement.unit || "")}</p><form><label>Date<input name="date" type="date" required></label><label>Amount (${escapeMarkup(requirement.unit || "")})<input name="amount" type="number" min="0.01" step="any" inputmode="decimal" required></label><label>Note <span>(optional)</span><textarea name="note" rows="2" maxlength="1000"></textarea></label><div class="custom-requirement-actions"><button type="submit" data-action="add">Add amount</button><button type="button" data-action="replace">Set day total</button></div><p class="custom-requirement-help">Add amount keeps each entry. Set day total replaces every entry for that date.</p><p class="custom-requirement-error" role="alert" aria-live="polite"></p></form><section class="custom-requirement-history"><h3>Entries</h3><div></div></section></div>`;
+    document.body.appendChild(modal);
+    const content = modal.querySelector(".modal-content"); const form = modal.querySelector("form"); const error = modal.querySelector(".custom-requirement-error"); const list = modal.querySelector(".custom-requirement-history > div");
+    const date = form.elements.date; const amount = form.elements.amount; const note = form.elements.note;
+    const now = getCalendarDayInGymPactTimeZone(); date.min = challenge.startDate; date.max = challenge.endDate < now ? challenge.endDate : now; date.value = date.max;
+    let entries = [];
+    const request = async payload => { const { data, error: invokeError } = await GymPactSupabase.getClient().functions.invoke("weekly-custom-entries", { body: { sessionToken: token, userId: athleteId, pactId: challenge.id, requirementId: requirement.id, dataEnvironment: "production", ...payload } }); if (invokeError || data?.error) throw invokeError || new Error(data.error); return data; };
+    const renderEntries = () => { list.replaceChildren(); if (!entries.length) { const empty = document.createElement("p"); empty.textContent = "No entries yet."; list.appendChild(empty); return; } entries.forEach(entry => { const row = document.createElement("div"); row.className = "custom-requirement-entry"; const copy = document.createElement("span"); copy.textContent = `${entry.local_date} · ${Number(entry.amount).toLocaleString()} ${requirement.unit}${entry.note ? ` — ${entry.note}` : ""}`; const edit = document.createElement("button"); edit.type = "button"; edit.textContent = "Edit"; edit.addEventListener("click", () => { date.value = entry.local_date; amount.value = entry.amount; note.value = entry.note || ""; form.dataset.entryId = entry.id; form.querySelector('[data-action="add"]').textContent = "Save entry"; }); const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Delete"; remove.addEventListener("click", async () => { try { const data = await request({ action: "delete", entryId: entry.id }); entries = data.entries || []; renderEntries(); await loadCurrentChallenge({ preserveOnError: true }); } catch (requestError) { error.textContent = requestError.message || "We couldn’t delete that entry."; } }); row.append(copy, edit, remove); list.appendChild(row); }); };
+    try { const data = await request({ action: "list" }); entries = data.entries || []; renderEntries(); } catch (requestError) { error.textContent = requestError.message || "We couldn’t load entries."; }
+    const save = async action => { error.textContent = ""; const mode = form.dataset.entryId ? "update" : action; try { const data = await request({ action: mode, entryId: form.dataset.entryId, localDate: date.value, amount: amount.value, note: note.value }); entries = data.entries || []; delete form.dataset.entryId; amount.value = ""; note.value = ""; form.querySelector('[data-action="add"]').textContent = "Add amount"; renderEntries(); await loadCurrentChallenge({ preserveOnError: true }); } catch (requestError) { error.textContent = requestError.message || "We couldn’t save that entry."; } };
+    form.addEventListener("submit", event => { event.preventDefault(); save("add"); }); content.querySelector('[data-action="replace"]').addEventListener("click", () => save("replace-day")); content.querySelector(".custom-requirement-close").addEventListener("click", () => modal.remove()); modal.addEventListener("click", event => { if (event.target === modal) modal.remove(); });
 }
 
 function createProgressScene({ idle = false, userId = null } = {}) {
@@ -3381,11 +3406,11 @@ function renderProgressRace() {
     // headline totals, and the large scene runner. The road remains shared.
     const selectedParticipant = stripParticipant;
 
-    if (challenge?.requirements?.length && !challenge.requirements.some(requirement => requirement.type === progressSelectedRequirementType)) {
-        progressSelectedRequirementType = challenge.requirements[0].type;
+    if (challenge?.requirements?.length && !challenge.requirements.some(requirement => (requirement.progressKey || requirement.type) === progressSelectedRequirementType)) {
+        progressSelectedRequirementType = challenge.requirements[0].progressKey || challenge.requirements[0].type;
     }
-    const selectedStripRequirement = selectedParticipant?.requirements?.find(requirement => requirement.type === progressSelectedRequirementType) || null;
-    const showingStepsStrip = progressSelectedRequirementType === "steps" && Boolean(selectedStripRequirement);
+    const selectedStripRequirement = selectedParticipant?.requirements?.find(requirement => (requirement.progressKey || requirement.type) === progressSelectedRequirementType) || null;
+    const showingStepsStrip = selectedStripRequirement?.type === "steps";
     if (showingStepsStrip && pactStepBreakdownPactId !== challenge?.id) {
         pactStepBreakdown = null;
         loadPactStepBreakdown(challenge);
@@ -3516,15 +3541,18 @@ function renderProgressRace() {
 
         button.type = "button";
         button.setAttribute("role", "tab");
-        button.setAttribute("aria-selected", String(requirement.type === selectedType));
-        button.classList.toggle("is-active", requirement.type === selectedType);
+        const requirementKey = requirement.progressKey || requirement.type;
+        button.setAttribute("aria-selected", String(requirementKey === selectedType));
+        button.classList.toggle("is-active", requirementKey === selectedType);
         const icon = document.createElement("img");
-        icon.src = getRequirementIconPath(requirement.type);
+        const iconPath = getRequirementIconPath(requirement.type);
+        icon.src = iconPath;
         icon.alt = "";
-        button.append(icon, document.createTextNode(getRequirementText(requirement.type)));
+        if (iconPath) button.append(icon);
+        button.append(document.createTextNode(getRequirementText(requirement)));
         button.addEventListener("click", () => {
 
-            progressSelectedRequirementType = requirement.type;
+            progressSelectedRequirementType = requirementKey;
             renderProgressRace();
 
         });
@@ -3534,8 +3562,14 @@ function renderProgressRace() {
     progressRaceContainer.appendChild(selector);
 
     summaryCard.className = "progress-goal-summary";
-    summaryCard.innerHTML = `<p>${getRequirementText(selectedType)}</p><strong>${value.completed.toLocaleString()} / ${value.target.toLocaleString()}</strong><span>${remaining === 0 ? "Goal complete." : `${remaining.toLocaleString()} ${requirementCopy(selectedType, remaining)} to the finish.`}</span>`;
+    summaryCard.innerHTML = `<p>${selectedStripRequirement ? getRequirementText(selectedStripRequirement) : "Requirement"}</p><strong>${value.completed.toLocaleString()} / ${value.target.toLocaleString()}${selectedStripRequirement?.unit ? ` ${selectedStripRequirement.unit}` : ""}</strong><span>${remaining === 0 ? "Goal complete." : `${remaining.toLocaleString()} ${selectedStripRequirement?.unit || requirementCopy(selectedStripRequirement?.type || selectedType, remaining)} to the finish.`}</span>`;
     progressRaceContainer.appendChild(summaryCard);
+    if (selectedStripRequirement?.type === "custom" && selectedParticipant?.userId === viewerId) {
+        const log = document.createElement("button");
+        log.type = "button"; log.className = "progress-custom-log"; log.textContent = `Log ${selectedStripRequirement.customName || "amount"}`;
+        log.addEventListener("click", () => openCustomRequirementEntries(selectedStripRequirement, challenge));
+        progressRaceContainer.appendChild(log);
+    }
 
     const race = getProgressRaceMotion(challenge, viewerId, selectedType, participants, selectedParticipant.userId);
     const { area: roadArea, road } = createProgressRoad();
@@ -3669,6 +3703,8 @@ function renderHomeToday() {
     const steps = ownWeekly?.requirements?.find(item => item.type === "steps"); const stepPacing = currentChallenge?.todayStepPacing || homeTodayStepData?.pacing;
     if (steps && !stepPacing) tasks.push({ key: "steps", label: "Checking today’s steps…", done: false, loading: true, open: "Checking today’s steps…" });
     if (steps && stepPacing && Number(stepPacing.weeklyTotal) < Number(stepPacing.target)) { const remaining = Math.max(0, Number(stepPacing.suggestedSteps) - Number(stepPacing.total || 0)); tasks.push({ key: "steps", label: remaining ? `Walk ${remaining.toLocaleString()} steps` : "Today’s step pace reached", done: remaining === 0, open: remaining === 0 ? "Today’s step pace reached" : "Update step tracker" }); }
+    const customRequirement = ownWeekly?.requirements?.find(item => item.type === "custom" && Number(item.rawCompleted ?? item.completed ?? 0) < Number(item.targetAmount));
+    if (customRequirement) { const goal = `${customRequirement.customName || "custom goal"} · ${Number(customRequirement.targetAmount).toLocaleString()} ${customRequirement.unit || ""}`.trim(); tasks.push({ key: `custom-${customRequirement.id}`, label: `Work towards your custom goal of ${goal}`, done: false, open: `Log ${customRequirement.customName || "your custom goal"}` }); }
     homeTodaySection.hidden = tasks.length === 0 || activeDashboardTab !== "overview" || homeMonthPactDetailOpen || pactProgressDetailsOpen; homeTodayCount.textContent = `${tasks.filter(task => task.done).length} of ${tasks.length}`; homeTodayList.replaceChildren();
     tasks.forEach(task => { const row = document.createElement("div"); row.className = "home-todo-row"; const button = document.createElement("button"); button.type = "button"; button.disabled = Boolean(task.loading); button.className = `home-todo${task.done ? " is-complete" : ""}`; button.setAttribute("aria-expanded", String(homeTodayPopup === task.key)); const box = document.createElement("span"); box.className = "home-todo-box"; box.setAttribute("aria-hidden", "true"); box.textContent = task.done ? "✓" : ""; const label = document.createElement("span"); label.textContent = task.label; button.append(box, label); button.addEventListener("click", event => { event.stopPropagation(); clearTimeout(homeTodayDismissTimer); homeTodayPopup = homeTodayPopup === task.key ? null : task.key; renderHomeToday(); if (homeTodayPopup) homeTodayDismissTimer = setTimeout(() => { homeTodayPopup = null; renderHomeToday(); }, 3500); }); row.appendChild(button); if (homeTodayPopup === task.key) { const popup = document.createElement("div"); popup.className = "home-todo-popup"; popup.id = `home-todo-${task.key}`; popup.textContent = task.open; row.appendChild(popup); } homeTodayList.appendChild(row); });
 }

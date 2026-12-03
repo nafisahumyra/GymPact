@@ -4,9 +4,13 @@ import { classifyWorkoutForPact } from "./pact-workout-classification.ts";
 type AdminClient = ReturnType<typeof getAdminClient>;
 
 export type PactRequirement = {
+  id: string;
   type: string;
   targetAmount: number;
   position: number;
+  progressKey: string;
+  customName: string | null;
+  unit: string | null;
 };
 
 type Participant = { userId: string; displayName: string };
@@ -119,14 +123,18 @@ function repetitionTotal(measurements: unknown) {
 export async function getPactRequirements(admin: AdminClient, pactId: string): Promise<PactRequirement[]> {
   const { data, error } = await admin
     .from("pact_requirements")
-    .select("requirement_type, target_amount, position")
+    .select("id, requirement_type, target_amount, position, progress_key, custom_name, unit")
     .eq("pact_id", pactId)
     .order("position");
   if (error) throw error;
   return (data ?? []).map(item => ({
+    id: item.id,
     type: item.requirement_type,
     targetAmount: Number(item.target_amount),
     position: Number(item.position),
+    progressKey: item.progress_key || item.requirement_type,
+    customName: item.custom_name || null,
+    unit: item.unit || null,
   }));
 }
 
@@ -196,10 +204,29 @@ export async function getPactRequirementProgress(
     totals.set(userId, total);
   });
 
+  const customRequirements = requirements.filter(requirement => requirement.type === "custom");
+  const customTotals = new Map<string, number>();
+  if (customRequirements.length) {
+    const { data: entries, error: entriesError } = await admin
+      .from("weekly_requirement_entries")
+      .select("requirement_id, user_id, amount")
+      .eq("pact_id", pact.id)
+      .eq("data_environment", pact.data_environment ?? "production")
+      .in("requirement_id", customRequirements.map(requirement => requirement.id))
+      .in("user_id", participants.map(participant => participant.userId));
+    if (entriesError) throw entriesError;
+    (entries ?? []).forEach(entry => {
+      const key = `${entry.user_id}:${entry.requirement_id}`;
+      customTotals.set(key, (customTotals.get(key) ?? 0) + (Number(entry.amount) || 0));
+    });
+  }
+
   return participants.map(participant => {
     const totalsForAthlete = totals.get(participant.userId) ?? { workouts: 0, hiit: 0, steps: 0, pushups: 0, pullups: 0 };
     const progress = requirements.map(requirement => {
-      const raw = totalsForAthlete[requirement.type as "workouts" | "hiit" | "steps" | "pushups" | "pullups"] ?? 0;
+      const raw = requirement.type === "custom"
+        ? (customTotals.get(`${participant.userId}:${requirement.id}`) ?? 0)
+        : (totalsForAthlete[requirement.type as "workouts" | "hiit" | "steps" | "pushups" | "pullups"] ?? 0);
       return {
         ...requirement,
         completed: Math.min(raw, requirement.targetAmount),

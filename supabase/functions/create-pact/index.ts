@@ -67,11 +67,13 @@ serve(async (request) => {
       requirements.length === 0 ||
       requirements.some(requirement => (
         !requirement ||
-        !["workouts", "hiit", "steps", "pushups", "pullups"].includes(requirement.type) ||
-        !Number.isInteger(requirement.targetAmount) ||
-        requirement.targetAmount < 1
+        !["workouts", "hiit", "steps", "pushups", "pullups", "custom"].includes(requirement.type) ||
+        !Number.isFinite(Number(requirement.targetAmount)) ||
+        Number(requirement.targetAmount) <= 0 ||
+        (requirement.type !== "custom" && !Number.isInteger(Number(requirement.targetAmount))) ||
+        (requirement.type === "custom" && (typeof requirement.customName !== "string" || !requirement.customName.trim() || typeof requirement.unit !== "string" || !requirement.unit.trim()))
       )) ||
-      new Set(requirements.map(requirement => requirement.type)).size !== requirements.length ||
+      new Set(requirements.filter(requirement => requirement.type !== "custom").map(requirement => requirement.type)).size !== requirements.filter(requirement => requirement.type !== "custom").length ||
       !requirements.some(requirement => requirement.type === "workouts") ||
       !["day", "week", "month"].includes(timeframe) ||
       !["reward", "punishment"].includes(wagerType) ||

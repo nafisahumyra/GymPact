@@ -48,7 +48,7 @@ export async function finalizeActivePactIfNeeded(admin: AdminClient, pact: Activ
   const finalRequirementProgress = Object.fromEntries(progress.map(participant => [
     participant.userId,
     Object.fromEntries(participant.requirements.map(requirement => [
-      requirement.type,
+      requirement.progressKey,
       { completed: requirement.completed, target: requirement.targetAmount },
     ])),
   ]));

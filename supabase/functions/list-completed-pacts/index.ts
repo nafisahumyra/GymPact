@@ -68,7 +68,7 @@ serve(async (request) => {
         displayName: participant.users?.display_name ?? "GymPact athlete",
         requirements: requirements.map(requirement => ({
           ...requirement,
-          completed: Number(pact.final_requirement_progress?.[participant.user_id]?.[requirement.type]?.completed
+          completed: Number(pact.final_requirement_progress?.[participant.user_id]?.[requirement.progressKey]?.completed
             ?? (requirement.type === "workouts" ? pact.final_workout_counts?.[participant.user_id] : 0)),
         })),
       }));
