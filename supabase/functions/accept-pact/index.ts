@@ -36,7 +36,7 @@ serve(async (request) => {
   }
 
   try {
-    const { sessionToken, pactId, athleteId, dataEnvironment } = await request.json();
+    const { sessionToken, pactId, athleteId, dataEnvironment, initials } = await request.json();
     const environment = getDataEnvironment(dataEnvironment);
     const session = await verifyGymPactSession(sessionToken);
 
@@ -49,6 +49,21 @@ serve(async (request) => {
 
     if (typeof pactId !== "string" || typeof athleteId !== "string") {
       return new Response(JSON.stringify({ error: "Invalid pact." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (session.athlete_id !== athleteId) {
+      return new Response(JSON.stringify({ error: "You can only sign in as the selected athlete." }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const normalizedInitials = typeof initials === "string" ? initials.trim().toUpperCase() : "";
+    if (!normalizedInitials || normalizedInitials.length > 6) {
+      return new Response(JSON.stringify({ error: "Add valid initials to sign and accept this Pact." }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -86,7 +101,13 @@ serve(async (request) => {
 
     const { data: pact, error: updateError } = await admin
       .from("pacts")
-      .update({ status: "active", active_at: new Date().toISOString() })
+      .update({
+        status: "active",
+        active_at: new Date().toISOString(),
+        accepted_initials: normalizedInitials,
+        accepted_by: athleteId,
+        accepted_at: new Date().toISOString(),
+      })
       .eq("id", pactId)
       .eq("data_environment", environment)
       .eq("status", "pending")

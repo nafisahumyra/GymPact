@@ -216,6 +216,8 @@ async function mapPact(
   return {
     id: pact.id,
     createdBy: pact.created_by,
+    creatorInitials: pact.creator_initials,
+    acceptedInitials: pact.accepted_initials,
     participants,
     participantDetails: participantDetailsWithPhotos,
     goalType: pact.goal_type,
@@ -264,7 +266,7 @@ serve(async (request) => {
     await finalizeDueActivePacts(admin);
     const { data: pact, error } = await admin
       .from("pacts")
-      .select("id, created_by, goal_type, target_amount, timeframe, wager_type, wager_description, status, created_at, active_at, start_date, end_date, cancelled_at, data_environment, pact_participants(user_id, users(display_name, profile_photo_path))")
+      .select("id, created_by, creator_initials, accepted_initials, goal_type, target_amount, timeframe, wager_type, wager_description, status, created_at, active_at, start_date, end_date, cancelled_at, data_environment, pact_participants(user_id, users(display_name, profile_photo_path))")
       .in("status", ["pending", "active"])
       .eq("data_environment", environment)
       .order("created_at", { ascending: false })

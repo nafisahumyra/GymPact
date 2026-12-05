@@ -1278,6 +1278,14 @@ body.dashboard-page {
 }
 .challenge-actions button:last-child:hover:not(:disabled),
 .modal-buttons button:first-child:hover:not(:disabled) { border-color: var(--green); }
+.challenge-actions--signed { display: grid; grid-template-columns: 1fr 1fr; }
+.challenge-actions--signed .pending-pact-signature,
+.challenge-actions--signed .pending-pact-initials,
+.challenge-actions--signed .pending-pact-signature-error { grid-column: 1 / -1; margin: 0; }
+.pending-pact-signature { color: var(--muted); font-size: .86rem; }
+.pending-pact-initials { display: grid; gap: 6px; color: var(--muted); font-size: .8rem; font-weight: 700; }
+.pending-pact-initials input { width: min(132px, 100%); min-height: 44px; padding: 8px 10px; text-align: center; text-transform: uppercase; }
+.pending-pact-signature-error { min-height: 1.2em; color: #ffbc9b; font-size: .78rem; }
 
 .button-group {
     display: grid;

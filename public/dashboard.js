@@ -1159,6 +1159,17 @@ async function respondToPendingChallenge(action, actionButtons) {
 
     }
 
+    const initialsInput = actionButtons.querySelector("[data-pending-pact-initials]");
+    const initials = initialsInput?.value.trim().toUpperCase() || "";
+    const signatureError = actionButtons.querySelector("[data-pending-pact-signature-error]");
+
+    if (action === "accept-pact" && !initials) {
+        if (signatureError) signatureError.textContent = "Add your initials to sign and accept.";
+        initialsInput?.focus();
+        return;
+    }
+
+    if (signatureError) signatureError.textContent = "";
     const buttons = actionButtons.querySelectorAll("button");
 
     buttons.forEach(button => {
@@ -1176,7 +1187,8 @@ async function respondToPendingChallenge(action, actionButtons) {
                 body: {
                     sessionToken,
                     pactId: currentChallenge.id,
-                    athleteId
+                    athleteId,
+                    initials
                 }
             }
         );
@@ -1210,9 +1222,33 @@ function appendPendingChallengeActions(container) {
     const actionButtons = document.createElement("div");
     const acceptButton = document.createElement("button");
     const declineButton = document.createElement("button");
+    const partner = currentChallenge?.participantDetails?.find(participant => participant.userId === currentChallenge.createdBy);
+    const signature = document.createElement("p");
+    const initialsLabel = document.createElement("label");
+    const initialsInput = document.createElement("input");
+    const signatureError = document.createElement("p");
 
     actionButtons.classList.add("challenge-actions");
-    acceptButton.textContent = "Accept";
+    actionButtons.classList.add("challenge-actions--signed");
+    signature.className = "pending-pact-signature";
+    signature.textContent = currentChallenge?.creatorInitials
+        ? `${partner?.displayName || "Your partner"} signed · ${currentChallenge.creatorInitials}`
+        : `${partner?.displayName || "Your partner"} signed`;
+    initialsLabel.className = "pending-pact-initials";
+    initialsLabel.textContent = "Your initials";
+    initialsInput.type = "text";
+    initialsInput.maxLength = 6;
+    initialsInput.placeholder = "Initials";
+    initialsInput.autocapitalize = "characters";
+    initialsInput.autocomplete = "off";
+    initialsInput.spellcheck = false;
+    initialsInput.dataset.pendingPactInitials = "";
+    initialsInput.addEventListener("input", () => { initialsInput.value = initialsInput.value.toUpperCase(); });
+    initialsLabel.appendChild(initialsInput);
+    signatureError.className = "pending-pact-signature-error";
+    signatureError.dataset.pendingPactSignatureError = "";
+    signatureError.setAttribute("aria-live", "polite");
+    acceptButton.textContent = "Sign & accept";
     declineButton.textContent = "Decline";
 
     acceptButton.addEventListener("click", () => {
@@ -1227,7 +1263,7 @@ function appendPendingChallengeActions(container) {
 
     });
 
-    actionButtons.append(acceptButton, declineButton);
+    actionButtons.append(signature, initialsLabel, signatureError, acceptButton, declineButton);
     container.appendChild(actionButtons);
 
 }
@@ -3693,14 +3729,17 @@ function renderHomeToday() {
     }
     const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
     const today = getCalendarDayInGymPactTimeZone(); const tasks = [];
-    const ownWeekly = currentChallenge?.progress?.find(person => person.userId === athleteId);
+    // A proposal is visible for review but does not create daily obligations.
+    // Every Today suggestion is derived from an active pact only.
+    const activeWeekly = currentChallenge?.status === "active" ? currentChallenge : null;
+    const ownWeekly = activeWeekly?.progress?.find(person => person.userId === athleteId);
     const workouts = ownWeekly?.requirements?.find(item => item.type === "workouts");
-    const workoutToday = (currentChallenge?.workoutDays?.[athleteId] || []).some(item => item.date === today);
-    if (currentChallenge?.status === "active" && workouts && Number(workouts.completed) < Number(workouts.targetAmount)) tasks.push({ key: "workout", label: "Fit in a workout", done: workoutToday, open: workoutToday ? "Workout logged" : "Log a workout to check this off" });
+    const workoutToday = (activeWeekly?.workoutDays?.[athleteId] || []).some(item => item.date === today);
+    if (workouts && Number(workouts.completed) < Number(workouts.targetAmount)) tasks.push({ key: "workout", label: "Fit in a workout", done: workoutToday, open: workoutToday ? "Workout logged" : "Log a workout to check this off" });
     const ownMonth = monthlyPact?.status === "active" && monthlyPact.commitments?.find(item => item.userId === athleteId);
     const checkinToday = Boolean(ownMonth && monthlyPact.checkins?.some(item => item.userId === athleteId && item.date === today));
     if (ownMonth && (!ownMonth.completedAt || getCalendarDayInGymPactTimeZone(ownMonth.completedAt) === today)) tasks.push({ key: "month", label: "Work toward your monthly goal", done: Boolean(ownMonth.completedAt) || checkinToday, open: Boolean(ownMonth.completedAt) || checkinToday ? "Check-in submitted" : "Add a check-in to mark this complete" });
-    const steps = ownWeekly?.requirements?.find(item => item.type === "steps"); const stepPacing = currentChallenge?.todayStepPacing || homeTodayStepData?.pacing;
+    const steps = ownWeekly?.requirements?.find(item => item.type === "steps"); const stepPacing = activeWeekly?.todayStepPacing || homeTodayStepData?.pacing;
     if (steps && !stepPacing) tasks.push({ key: "steps", label: "Checking today’s steps…", done: false, loading: true, open: "Checking today’s steps…" });
     if (steps && stepPacing && Number(stepPacing.weeklyTotal) < Number(stepPacing.target)) { const remaining = Math.max(0, Number(stepPacing.suggestedSteps) - Number(stepPacing.total || 0)); tasks.push({ key: "steps", label: remaining ? `Walk ${remaining.toLocaleString()} steps` : "Today’s step pace reached", done: remaining === 0, open: remaining === 0 ? "Today’s step pace reached" : "Update step tracker" }); }
     const customRequirement = ownWeekly?.requirements?.find(item => item.type === "custom" && Number(item.rawCompleted ?? item.completed ?? 0) < Number(item.targetAmount));
@@ -3711,7 +3750,7 @@ function renderHomeToday() {
 
 async function loadHomeTodaySteps() {
     const token = sessionStorage.getItem("gymPactSessionToken");
-    if (!token || !currentChallenge?.id || !currentChallenge.requirements?.some(item => item.type === "steps")) { homeTodayStepData = null; renderHomeToday(); return; }
+    if (!token || currentChallenge?.status !== "active" || !currentChallenge?.id || !currentChallenge.requirements?.some(item => item.type === "steps")) { homeTodayStepData = null; renderHomeToday(); return; }
     homeTodayStepData = { loading: true };
     renderHomeToday();
     try {

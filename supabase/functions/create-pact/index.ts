@@ -59,6 +59,7 @@ serve(async (request) => {
       wagerDescription,
       startDate,
       endDate,
+      initials,
     } = body;
 
     if (
@@ -83,6 +84,15 @@ serve(async (request) => {
       typeof endDate !== "string"
     ) {
       return jsonResponse({ error: "Invalid pact." }, 400, corsHeaders);
+    }
+
+    if (session.athlete_id !== createdBy) {
+      return jsonResponse({ error: "You can only sign a Pact as the selected athlete." }, 403, corsHeaders);
+    }
+
+    const normalizedInitials = typeof initials === "string" ? initials.trim().toUpperCase() : "";
+    if (timeframe === "week" && (!normalizedInitials || normalizedInitials.length > 6)) {
+      return jsonResponse({ error: "Add valid initials to sign this weekly Pact." }, 400, corsHeaders);
     }
 
     if (timeframe === "week") {
@@ -117,6 +127,7 @@ serve(async (request) => {
       p_participant_ids: participantIds,
       p_requirements: requirements,
       p_data_environment: environment,
+      p_creator_initials: timeframe === "week" ? normalizedInitials : null,
     });
 
     if (pactError) {
