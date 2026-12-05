@@ -30,9 +30,9 @@
             <div class="gp-monthly-wizard__steps" aria-label="Setup progress"><span></span><span></span><span></span><span></span></div>
             <form novalidate>
                 <section data-step="0"><div data-creator-only><p class="gp-monthly-wizard__eyebrow">THE AGREEMENT</p><h2>What are you<br>working toward?</h2>
-                    <label>Pact month<input data-field="month" type="month" readonly></label>
-                    <label>Your goal<textarea data-field="goal" rows="2" placeholder="Run a mile in 10 minutes."></textarea></label><label>Partner<input data-field="partner" readonly></label>
-                    <label>Shared consequence<textarea data-field="consequence" rows="2" placeholder="What will you both agree to do?"></textarea></label><p class="gp-monthly-wizard__fine" data-agreement-note></p></div>
+                    <div class="gp-monthly-wizard__agreement-context"><span data-month-context></span><span><b data-partner-avatar></b>With <strong data-partner-context></strong></span></div>
+                    <label>Your goal<textarea data-field="goal" rows="2" placeholder="Run a mile in 10 minutes."></textarea></label>
+                    <label>Shared consequence<textarea data-field="consequence" rows="2" placeholder="What will you both agree to do?"></textarea></label></div>
                     <div class="gp-monthly-wizard__acceptance" data-accept-only hidden>
                         <h2>Pick your challenge</h2><p class="gp-monthly-wizard__acceptance-month" data-accept-month></p>
                         <div class="gp-monthly-wizard__sender"><div class="gp-monthly-wizard__sender-heading"><span class="gp-monthly-wizard__sender-avatar" data-sender-initials aria-hidden="true"></span><span data-partner-goal-label></span></div><p data-partner-goal></p></div>
@@ -71,10 +71,10 @@
         root.querySelector("[data-creator-only]").hidden = !state.creator;
         root.querySelector("[data-accept-only]").hidden = state.creator;
         if (state.creator) {
-            field("month").value = monthValue(options.monthStart);
-            field("partner").value = options.partnerName || "";
+            root.querySelector("[data-month-context]").textContent = options.monthLabel || monthValue(options.monthStart);
+            root.querySelector("[data-partner-context]").textContent = options.partnerName || "Your Pact partner";
+            root.querySelector("[data-partner-avatar]").textContent = (options.partnerName || "?").trim().charAt(0).toUpperCase();
             field("consequence").value = state.consequence;
-            root.querySelector("[data-agreement-note]").textContent = "Your partner adds their own goal and tracking preferences when accepting.";
         } else {
             const senderName = options.partnerName || "Partner";
             const initials = senderName.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part.charAt(0)).join("").toUpperCase() || "?";

@@ -33,6 +33,7 @@ let currentChallengeLoaded = false;
 let currentChallengeLoadError = false;
 let weeklyPactCandidate = null;
 let weeklyRenewalCandidate = null;
+let weeklyRecentCustomRequirements = [];
 let progressSelectedRequirementType = null;
 let progressDayParticipantId = null;
 let progressSelectedDay = null;
@@ -1005,6 +1006,10 @@ async function openWeeklyPactWizard({ renewal = false } = {}) {
         startDate: candidate.startDate,
         endDate: candidate.endDate,
         initialRequirements: prior?.requirements || [],
+        previousRequirements: weeklyRenewalCandidate?.requirements || [],
+        previousResults: weeklyRenewalCandidate?.results || [],
+        viewerId: athleteId,
+        recentCustomRequirements: weeklyRecentCustomRequirements,
         onSubmit: async values => {
             const { data, error } = await GymPactSupabase.getClient().functions.invoke("create-pact", {
                 body: { sessionToken, createdBy: athleteId, timeframe: "week", dataEnvironment: "production", ...values }
@@ -3774,6 +3779,7 @@ async function loadCurrentChallenge({ preserveOnError = false } = {}) {
         currentChallenge = null;
         weeklyPactCandidate = null;
         weeklyRenewalCandidate = null;
+        weeklyRecentCustomRequirements = [];
         currentChallengeLoaded = true;
         currentChallengeLoadError = false;
         renderCurrentChallenge(currentChallenge);
@@ -3803,12 +3809,14 @@ async function loadCurrentChallenge({ preserveOnError = false } = {}) {
         currentChallenge = null;
         weeklyPactCandidate = null;
         weeklyRenewalCandidate = null;
+        weeklyRecentCustomRequirements = [];
 
     } else {
 
         currentChallenge = data?.pact || null;
         weeklyPactCandidate = data?.weeklyCandidate || null;
         weeklyRenewalCandidate = data?.renewalCandidate || null;
+        weeklyRecentCustomRequirements = data?.recentCustomRequirements || [];
         currentChallengeLoadError = false;
 
     }

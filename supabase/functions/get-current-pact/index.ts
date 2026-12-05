@@ -93,6 +93,37 @@ async function renewalCandidate(
   };
 }
 
+async function recentCustomRequirements(
+  admin: ReturnType<typeof getAdminClient>,
+  viewerId: string | null,
+  environment: string,
+) {
+  if (!viewerId) return [];
+  const { data: pacts, error } = await admin
+    .from("pacts")
+    .select("id, pact_participants(user_id)")
+    .eq("status", "completed")
+    .eq("data_environment", environment)
+    .order("completed_at", { ascending: false })
+    .limit(12);
+  if (error) throw error;
+  const ownPacts = (pacts ?? []).filter(pact => pact.pact_participants?.some(participant => participant.user_id === viewerId));
+  const groups = await Promise.all(ownPacts.map(pact => getPactRequirements(admin, pact.id)));
+  const seen = new Set<string>();
+  const recent: Array<{ customName: string; unit: string; targetAmount: number }> = [];
+  for (const requirements of groups) {
+    for (const requirement of requirements) {
+      if (requirement.type !== "custom" || !requirement.customName || !requirement.unit) continue;
+      const key = `${requirement.customName.trim().toLocaleLowerCase()}\u0000${requirement.unit.trim().toLocaleLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      recent.push({ customName: requirement.customName, unit: requirement.unit, targetAmount: Number(requirement.targetAmount) });
+      if (recent.length === 6) return recent;
+    }
+  }
+  return recent;
+}
+
 async function mapPact(
   admin: ReturnType<typeof getAdminClient>,
   pact: Record<string, unknown>,
@@ -281,8 +312,9 @@ serve(async (request) => {
     const mappedPact = pact ? await mapPact(admin, pact, viewerId) : null;
     const candidate = !mappedPact ? await weeklyCandidate(admin, viewerId) : null;
     const renewal = !mappedPact ? await renewalCandidate(admin, viewerId, environment) : null;
+    const recentCustom = !mappedPact ? await recentCustomRequirements(admin, viewerId, environment) : [];
 
-    return new Response(JSON.stringify({ pact: mappedPact, weeklyCandidate: candidate, renewalCandidate: renewal }), {
+    return new Response(JSON.stringify({ pact: mappedPact, weeklyCandidate: candidate, renewalCandidate: renewal, recentCustomRequirements: recentCustom }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
