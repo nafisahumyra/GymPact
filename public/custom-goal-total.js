@@ -17,6 +17,22 @@
         }
         return dates;
     }
+    function dailyEstimate(amount, start, end, firstEligibleDate) {
+        const duration = eligibleDays(start, end, firstEligibleDate).length;
+        const total = Number(amount);
+        return duration && Number.isFinite(total) && total > 0 ? number(Number((total / duration).toFixed(1))) : null;
+    }
+    function cumulativeTodayLabel(goal, pact) {
+        if (goal.trackingMethod !== "weekly") return null;
+        const name = goal.customName?.trim();
+        const unit = goal.unit?.trim();
+        if (!name || !unit) return null;
+        // Use the pact's full eligible window, not the days remaining as Today rolls over.
+        const firstEligible = pact.activeAt ? localDate(pact.activeAt) : pact.startDate;
+        const estimate = dailyEstimate(goal.targetAmount, pact.startDate, pact.endDate, firstEligible);
+        const sentenceName = name === name.charAt(0) + name.slice(1).toLocaleLowerCase() && name !== name.toLocaleUpperCase() ? name.toLocaleLowerCase() : name;
+        return estimate === null ? null : `Aim for ≈ ${estimate} ${unit} of ${sentenceName}`;
+    }
     function description(goal) {
         if (goal?.trackingMethod === "daily") return `${number(goal.dailyAmount)} ${goal.dailyUnit} / day`;
         if (goal?.trackingMethod === "weekly") return "Throughout the week";
@@ -212,5 +228,5 @@
     }
 
     const save = (client, params) => request(client, { ...params, action: "set-total" });
-    window.GymPactCustomGoalTotal = { open, openTracking, request, save, dayStrip, description, eligibleDays, localDate };
+    window.GymPactCustomGoalTotal = { open, openTracking, request, save, dayStrip, description, eligibleDays, dailyEstimate, cumulativeTodayLabel, localDate };
 })();
