@@ -47,7 +47,6 @@
 .gp-weekly-wizard__preset-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:11px 9px;border:0;border-radius:7px;background:transparent;color:#edf2e7;font-size:13px;text-align:left}
 .gp-weekly-wizard__preset-menu button:hover,.gp-weekly-wizard__preset-menu button[aria-pressed=true]{background:#3a5431}
 .gp-weekly-wizard__preset-menu small{color:#b4c7a8;font-size:11px}
-.gp-weekly-wizard__increase{min-height:0;margin:9px 0 0;color:#b8dda2;font-size:11px}
 .gp-weekly-wizard__undo{position:sticky;z-index:5;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 0;padding:10px 12px;border:1px solid #506148;border-radius:11px;background:#1c2b20;color:#dce8d4;font-size:12px;box-shadow:0 8px 22px #0007}
 .gp-weekly-wizard__undo button{padding:3px;border:0;background:transparent;color:#b9ed98;font:600 12px Inter,sans-serif}
 .gp-weekly-wizard__add{width:100%;padding:13px;border:1px solid #526f45;border-radius:12px;background:transparent;color:#b9dfa2;font-size:14px}
