@@ -4324,6 +4324,7 @@ function renderMonthPact() {
     }
     const creator = monthlyPact.createdBy === athleteId;
     const own = monthlyPact.commitments.find(item => item.userId === athleteId);
+    const pending = monthlyPact.status === "pending";
     if (monthlySelectedPactId !== monthlyPact.id) {
         monthlySelectedPactId = monthlyPact.id;
         monthlySelectedDate = getMonthlyDefaultSelectedDate(monthlyPact);
@@ -4349,25 +4350,34 @@ function renderMonthPact() {
         const content = document.createElement("div");
         const label = document.createElement("strong");
         const goal = document.createElement("span");
-        const status = document.createElement("span");
         identity.className = "month-pact-person-avatar";
         identity.textContent = getActivityInitials(item.displayName);
         content.className = "month-pact-person-content";
         label.textContent = item.userId === athleteId ? "Your goal" : `${item.displayName}'s goal`;
-        const achieved = item.completedByDeadline ?? Boolean(item.completedAt);
-        const result = achieved ? "Achieved" : (monthlyPact.status === "failed" ? "Failed" : "In progress");
         goal.textContent = item.goal;
         goal.className = "month-pact-person-goal";
-        status.textContent = result;
-        status.className = `month-pact-person-status ${achieved ? "month-pact-complete" : monthlyPact.status === "failed" ? "month-pact-incomplete" : ""}`;
         content.append(label, goal);
-        person.append(identity, content, status);
+        person.append(identity, content);
+        if (!pending) {
+            const status = document.createElement("span");
+            const achieved = item.completedByDeadline ?? Boolean(item.completedAt);
+            status.textContent = achieved ? "Achieved" : monthlyPact.status === "failed" ? "Failed" : "In progress";
+            status.className = `month-pact-person-status ${achieved ? "month-pact-complete" : monthlyPact.status === "failed" ? "month-pact-incomplete" : ""}`;
+            person.appendChild(status);
+        }
         people.appendChild(person);
     });
     card.appendChild(goalSection);
     const consequence = document.createElement("div"); consequence.className = "month-pact-detail";
     consequence.innerHTML = `<h4>Shared consequence</h4><p>${monthlyPact.consequence}</p>${monthlyPact.status === "completed" ? '<span class="month-pact-complete">Avoided ✓</span>' : monthlyPact.status === "failed" ? '<span class="month-pact-incomplete">Applies</span>' : ""}`;
     card.appendChild(consequence);
+    if (pending && creator) {
+        const recipient = monthlyPact.participants?.find(person => person.userId === monthlyPact.recipientId)?.displayName;
+        const waiting = document.createElement("p");
+        waiting.className = "month-pact-copy";
+        waiting.textContent = recipient ? `Waiting for ${recipient}’s response.` : "Waiting for your partner’s response.";
+        card.appendChild(waiting);
+    }
     if (monthlyPact.status === "pending" && !creator) { const sign = document.createElement("button"); sign.type = "button"; sign.className = "month-pact-action"; sign.textContent = "Review & sign"; sign.addEventListener("click", openMonthlySign); card.appendChild(sign); }
     if (monthlyPact.status === "active" && own && !own.completedAt) { const complete = document.createElement("button"); complete.type = "button"; complete.className = "month-pact-action"; complete.textContent = "I achieved my goal"; complete.addEventListener("click", openMonthlyCompletion); card.appendChild(complete); }
     monthPactContent.appendChild(card);
