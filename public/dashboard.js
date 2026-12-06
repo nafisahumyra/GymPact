@@ -1158,7 +1158,7 @@ async function respondToPendingChallenge(action, actionButtons) {
     const sessionToken = sessionStorage.getItem("gymPactSessionToken");
     const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
 
-    if (!sessionToken || !athleteId || !currentChallenge) {
+    if (!sessionToken || !athleteId || !currentChallenge || actionButtons.querySelector("button:disabled")) {
 
         return;
 
@@ -3648,7 +3648,7 @@ function renderProgressRace() {
 function renderCurrentChallenge(challenge) {
 
     currentChallengeContainer.innerHTML = "";
-    currentChallengeContainer.classList.remove("home-cycle-empty", "home-cycle-compact", "home-empty-pact-host", "home-weekly-pact-host", "home-weekly-renewal-host");
+    currentChallengeContainer.classList.remove("home-cycle-empty", "home-cycle-compact", "home-empty-pact-host", "home-weekly-pact-host", "home-weekly-renewal-host", "home-weekly-request-host");
 
 
     if (!challenge) {
@@ -3671,6 +3671,16 @@ function renderCurrentChallenge(challenge) {
 
     }
 
+
+    if (challenge.status === "pending" && challenge.timeframe === "week" && !isChallengeCreator(challenge)) {
+        currentChallengeContainer.classList.add("home-weekly-request-host");
+        currentChallengeContainer.appendChild(window.GymPactWeeklyRequest.create(challenge, sessionStorage.getItem("gymPactSelectedAthleteId"), {
+            onAccept: card => respondToPendingChallenge("accept-pact", card),
+            onDecline: card => respondToPendingChallenge("decline-pact", card)
+        }));
+        if (activeDashboardTab === "progress") renderProgressRace();
+        return;
+    }
 
     const pactMeta = document.createElement("div");
     const timePeriod = document.createElement("p");

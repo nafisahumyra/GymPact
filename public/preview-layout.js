@@ -48,8 +48,41 @@ function renderProgress() {
   const ownWorkouts = state.workouts.filter(workout => workout.user_id === athleteId); const weeklyGoal = state.pact?.requirements?.find(item => item.type === "workouts")?.targetAmount; const streak = weeklyWorkoutStreak(ownWorkouts, weeklyGoal);
   $("#preview-lifetime").innerHTML = html`<div class="preview-stat"><span>Lifetime workouts</span><strong>${ownWorkouts.length}</strong></div><div class="preview-stat"><span>Successful weeks</span><strong>${weeklyGoal ? `${streak} ${streak === 1 ? "week" : "weeks"}` : "—"}</strong></div>`;
 }
-function renderPacts() { const pact = state.pact; const renewal = state.renewalCandidate; const dismissed = renewal && sessionStorage.getItem(`gymPactWeeklyRenewalDeferred:dev:${athleteId}:${renewal.id}`); const renewalCopy = renewal && !dismissed ? html`<article class="preview-card"><h4>${renewal.result === "both_completed" ? "Weekly pact complete" : "Weekly pact ended"}</h4><p>${formatDate(renewal.startDate)} – ${formatDate(renewal.endDate)}</p>${(renewal.results || []).map(person => `<p><strong>${escapeHtml(person.userId === athleteId ? "You" : person.displayName)}</strong><br>${(person.requirements || []).map(requirement => `${escapeHtml(requirementName(requirement.type))} ${Number(requirement.completed || 0)}/${Number(requirement.targetAmount || 0)}`).join(" · ")}</p>`).join("")}<button class="preview-primary" type="button" data-renew-weekly-pact>Plan next week</button><button class="preview-inline-action" type="button" data-dismiss-weekly-renewal>Not now</button></article>` : ""; const canAcceptWeekly = pact?.status === "pending" && pact.createdBy !== athleteId; $("#preview-weekly-pact").innerHTML = pact ? html`<article class="preview-card"><h3>${pact.status === "active" ? "Active weekly Pact" : "Weekly Pact"}</h3><p>${formatDate(pact.startDate)} – ${formatDate(pact.endDate)}</p>${pact.progress ? pact.progress.map(person => `<h4>${escapeHtml(person.displayName)}</h4>${renderRequirements(person.requirements)}`).join("") : renderRequirements(pact.requirements)}<p><strong>Consequence</strong><br>${escapeHtml(pact.wagerDescription || "—")}</p>${canAcceptWeekly ? `<p class="preview-reminder">${escapeHtml(pact.creatorInitials ? `Your partner signed · ${pact.creatorInitials}` : "Your partner signed")}</p><button class="preview-primary" type="button" data-accept-weekly-pact>Sign & accept</button>` : ""}</article>` : `${renewalCopy}<article class="preview-empty"><h4>No weekly Pact</h4><button class="preview-primary" type="button" data-create-weekly-pact>+ Create weekly Pact</button></article>`;
+function renderPacts() {
+  const pending = state.pact;
+  if (pending?.status === "pending" && pending.timeframe === "week" && pending.createdBy !== athleteId) {
+    $("#preview-weekly-pact").replaceChildren(window.GymPactWeeklyRequest.create(pending, athleteId, {
+      onAccept: card => respondToDevWeeklyRequest("accept-pact", pending, card),
+      onDecline: card => respondToDevWeeklyRequest("decline-pact", pending, card)
+    }));
+    renderMonthlyPact();
+    return;
+  }
+  const pact = state.pact; const renewal = state.renewalCandidate; const dismissed = renewal && sessionStorage.getItem(`gymPactWeeklyRenewalDeferred:dev:${athleteId}:${renewal.id}`); const renewalCopy = renewal && !dismissed ? html`<article class="preview-card"><h4>${renewal.result === "both_completed" ? "Weekly pact complete" : "Weekly pact ended"}</h4><p>${formatDate(renewal.startDate)} – ${formatDate(renewal.endDate)}</p>${(renewal.results || []).map(person => `<p><strong>${escapeHtml(person.userId === athleteId ? "You" : person.displayName)}</strong><br>${(person.requirements || []).map(requirement => `${escapeHtml(requirementName(requirement.type))} ${Number(requirement.completed || 0)}/${Number(requirement.targetAmount || 0)}`).join(" · ")}</p>`).join("")}<button class="preview-primary" type="button" data-renew-weekly-pact>Plan next week</button><button class="preview-inline-action" type="button" data-dismiss-weekly-renewal>Not now</button></article>` : ""; const canAcceptWeekly = pact?.status === "pending" && pact.createdBy !== athleteId; $("#preview-weekly-pact").innerHTML = pact ? html`<article class="preview-card"><h3>${pact.status === "active" ? "Active weekly Pact" : "Weekly Pact"}</h3><p>${formatDate(pact.startDate)} – ${formatDate(pact.endDate)}</p>${pact.progress ? pact.progress.map(person => `<h4>${escapeHtml(person.displayName)}</h4>${renderRequirements(person.requirements)}`).join("") : renderRequirements(pact.requirements)}<p><strong>Consequence</strong><br>${escapeHtml(pact.wagerDescription || "—")}</p>${canAcceptWeekly ? `<p class="preview-reminder">${escapeHtml(pact.creatorInitials ? `Your partner signed · ${pact.creatorInitials}` : "Your partner signed")}</p><button class="preview-primary" type="button" data-accept-weekly-pact>Sign & accept</button>` : ""}</article>` : `${renewalCopy}<article class="preview-empty"><h4>No weekly Pact</h4><button class="preview-primary" type="button" data-create-weekly-pact>+ Create weekly Pact</button></article>`;
   renderMonthlyPact();
+}
+
+async function respondToDevWeeklyRequest(action, pact, card) {
+  if (state.pact?.id !== pact.id || card.querySelector("button:disabled")) return;
+  const input = card.querySelector("[data-pending-pact-initials]");
+  const error = card.querySelector("[data-pending-pact-signature-error]");
+  const initials = input.value.trim().toUpperCase();
+  if (action === "accept-pact" && !initials) {
+    error.textContent = "Add your initials to sign and accept.";
+    input.focus();
+    return;
+  }
+  const buttons = card.querySelectorAll("button");
+  buttons.forEach(button => { button.disabled = true; });
+  error.textContent = "";
+  try {
+    const result = await GymPactSupabase.getClient().functions.invoke(action, { body: { sessionToken: token, pactId: pact.id, athleteId, initials, dataEnvironment } });
+    if (result.error || result.data?.error) throw new Error(result.data?.error || "Couldn’t update that weekly Pact.");
+    await loadPreview();
+  } catch (failure) {
+    error.textContent = failure.message || "Couldn’t update that weekly Pact.";
+    buttons.forEach(button => { button.disabled = false; });
+  }
 }
 
 function renderMonthlyPact() {
