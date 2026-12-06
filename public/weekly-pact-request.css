@@ -9,8 +9,13 @@
 .gp-weekly-request .status{font-size:14px;color:#e4c36e;text-align:center;margin:14px 0 20px}
 .gp-weekly-request .commitment{background:#132218;padding:17px;border-radius:17px}
 .gp-weekly-request .label{font-size:12px;font-weight:600;letter-spacing:2px;color:#9daf96;margin:0 0 15px}
-.gp-weekly-request .metrics{display:grid;grid-template-columns:.8fr 1fr 1fr;gap:10px;text-align:center;align-items:start;margin-bottom:14px}
-.gp-weekly-request .value{font-size:32px;font-weight:400;letter-spacing:-1px;line-height:1.15;margin-bottom:6px}
+.gp-weekly-request .metrics{display:flex;flex-wrap:wrap;gap:10px;text-align:center;align-items:flex-start;margin-bottom:14px}
+/* The numeric value sets the minimum column width; names and units may wrap. */
+.gp-weekly-request .metrics > div{flex:1 0 25%;min-inline-size:min-content}
+.gp-weekly-request .metrics[data-columns="1"] > div{flex-basis:100%}
+.gp-weekly-request .metrics[data-columns="2"] > div{flex-basis:35%}
+.gp-weekly-request .metrics[data-columns="3"] > div:nth-child(3n+1){flex-grow:.8}
+.gp-weekly-request .value{font-size:32px;font-weight:400;letter-spacing:-1px;line-height:1.15;margin-bottom:6px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .gp-weekly-request .metric-name{font-size:13px;color:#b0c0a6;overflow-wrap:anywhere;line-height:1.4}
 .gp-weekly-request .per{font-size:11px;color:#879d7e;margin-top:3px}
 .gp-weekly-request .wager{border-top:1px dashed #3c5039;padding-top:12px}
@@ -54,10 +59,7 @@
 .gp-weekly-request .decline{padding-top:9px;padding-bottom:9px}
 /* Isolate preview controls from the app-wide form and button defaults. */
 .gp-weekly-request {font-size:14px;line-height:1.25;font-weight:400;font-synthesis:none;min-width:0}
-.gp-weekly-request .metrics[data-columns="1"]{grid-template-columns:minmax(0,1fr)}
-.gp-weekly-request .metrics[data-columns="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
-.gp-weekly-request .metrics[data-columns="3"]{grid-template-columns:minmax(0,.8fr) repeat(2,minmax(0,1fr))}
-.gp-weekly-request .value,.gp-weekly-request .per,.gp-weekly-request .signer,.gp-weekly-request .wager p{overflow-wrap:anywhere}
+.gp-weekly-request .per,.gp-weekly-request .signer,.gp-weekly-request .wager p{overflow-wrap:anywhere}
 .gp-weekly-request .signature label,.gp-weekly-request .signer{display:block;margin-top:0}
 .gp-weekly-request .signature input{margin:0;padding:0;min-width:0;min-height:0;box-shadow:none}
 .gp-weekly-request button{min-height:0;line-height:normal;box-shadow:none}
