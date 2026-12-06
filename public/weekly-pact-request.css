@@ -60,7 +60,8 @@
 .gp-weekly-request .value,.gp-weekly-request .per,.gp-weekly-request .signer,.gp-weekly-request .wager p{overflow-wrap:anywhere}
 .gp-weekly-request .signature label,.gp-weekly-request .signer{display:block;margin-top:0}
 .gp-weekly-request .signature input{margin:0;padding:0;min-width:0;min-height:0;box-shadow:none}
-.gp-weekly-request button{min-height:0;line-height:1.2;box-shadow:none}
+.gp-weekly-request button{min-height:0;line-height:normal;box-shadow:none}
+.gp-weekly-request .decline{font-weight:400}
 .gp-weekly-request .accept:hover:not(:disabled){background:#b3f590;color:#1e3816}
 .gp-weekly-request .decline:hover:not(:disabled){background:transparent;color:#e9f0e3;box-shadow:none}
 .gp-weekly-request :is(button,input):focus-visible{outline:2px solid #afd0e6;outline-offset:2px}

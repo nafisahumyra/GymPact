@@ -3,6 +3,7 @@
     const units = { workouts: "sessions", steps: "steps", pushups: "reps", pullups: "reps", hiit: "sessions" };
     const formatNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 20 });
     const formatRange = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    const formatDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
     const initialsFor = name => name.trim().charAt(0).toUpperCase();
 
     function create(pact, athleteId, { onAccept, onDecline }) {
@@ -25,7 +26,8 @@
         const set = (selector, value) => { q(selector).textContent = value; };
         set(".avatar:first-child", initialsFor(sender));
         set(".avatar:last-child", initialsFor(recipient));
-        set(".dates", formatRange.formatRange(new Date(pact.startDate + "T12:00:00Z"), new Date(pact.endDate + "T12:00:00Z")));
+        const start = new Date(pact.startDate + "T12:00:00Z"), end = new Date(pact.endDate + "T12:00:00Z");
+        set(".dates", `${(start.getUTCFullYear() === end.getUTCFullYear() ? formatDay : formatRange).format(start)} – ${formatRange.format(end)}`);
         set(".signature:not(.pending) .signer", sender);
         set(".signed-initials", pact.creatorInitials || "—");
         set(".signature:not(.pending) .sign-state", pact.creatorInitials ? "✓ Signed" : "Signature unavailable");
@@ -52,7 +54,7 @@
             } else add("value", value(to));
             add("metric-name", requirement.type === "custom" ? requirement.customName || "Custom goal" : names[requirement.type] || requirement.type);
             const unit = requirement.type === "custom" ? requirement.unit : units[requirement.type] || requirement.unit;
-            add("per", unit ? `${unit} / week` : "/ week");
+            add("per", unit ? `${unit}/week` : "/ week");
             metricGrid.appendChild(metric);
         }
         const input = q("input");
