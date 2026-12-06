@@ -180,10 +180,14 @@ serve(async request => {
       const today = `${local.year}-${String(local.month).padStart(2, "0")}-${String(local.day).padStart(2, "0")}`;
       if (pact.status !== "active" || !text || date < pact.month_start || date > monthEnd(pact.month_start) || date > today) return json({ error: "Check-ins are available only on active Pact days." }, request, 400);
       if (!session.athlete_id || body.userId !== session.athlete_id || ![pact.created_by, pact.recipient_id].includes(body.userId)) return json({ error: "Not a Pact participant." }, request, 403);
-      const { data: existing, error: existingError } = await admin.from("monthly_pact_checkins")
-        .select("id").eq("monthly_pact_id", pact.id).eq("user_id", body.userId).eq("checkin_date", date).eq("entry_kind", "checkin")
-        .order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (existingError) throw existingError;
+      let existing: { id: string } | null = null;
+      if (body.append !== true) {
+        const { data, error: existingError } = await admin.from("monthly_pact_checkins")
+          .select("id").eq("monthly_pact_id", pact.id).eq("user_id", body.userId).eq("checkin_date", date).eq("entry_kind", "checkin")
+          .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (existingError) throw existingError;
+        existing = data;
+      }
       const result = existing
         ? await admin.from("monthly_pact_checkins").update({ body: text }).eq("id", existing.id)
         : await admin.from("monthly_pact_checkins").insert({ monthly_pact_id: pact.id, user_id: body.userId, checkin_date: date, body: text });

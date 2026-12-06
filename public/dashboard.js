@@ -137,8 +137,7 @@ let monthlyCandidate = null;
 let monthlyCheckinDate = null;
 let monthlySelectedDate = null;
 let monthlySelectedPactId = null;
-let monthlyCheckinPopover = null;
-let monthlyCheckinPopoverDismiss = null;
+let monthlyCheckinCalendarPactId = null;
 let monthlyProgressCommitmentId = null;
 const exerciseTrackersContainer = document.getElementById("exercise-trackers");
 const removeExerciseTrackerModal = document.getElementById("remove-exercise-tracker-modal");
@@ -1850,6 +1849,7 @@ function closePactProgressDetails() {
 
 function showDashboardTab(tab) {
 
+    closeMonthlyCheckinPopover();
     document.body.classList.remove("is-home-pact-detail");
     document.body.classList.remove("is-home-month-detail");
     homeMonthPactDetailOpen = false;
@@ -4047,115 +4047,20 @@ function getMonthlyDefaultSelectedDate(pact) {
 }
 
 function closeMonthlyCheckinPopover() {
-    if (monthlyCheckinPopoverDismiss) {
-        document.removeEventListener("pointerdown", monthlyCheckinPopoverDismiss, true);
-        document.removeEventListener("keydown", monthlyCheckinPopoverDismiss, true);
-    }
-    monthlyCheckinPopoverDismiss = null;
-    monthlyCheckinPopover?.remove();
-    monthlyCheckinPopover = null;
+    window.GymPactCheckinCalendar.close();
 }
 
-function openMonthlyCheckinPopover(pact, date, anchor) {
-    closeMonthlyCheckinPopover();
-
-    const entries = (pact.checkins || []).filter(entry => entry.date === date);
-    const popover = document.createElement("aside");
-    popover.className = "monthly-checkin-popover";
-    popover.setAttribute("role", "dialog");
-    popover.setAttribute("aria-label", `Check-ins for ${formatMonthDate(date)}`);
-
-    const title = document.createElement("strong");
-    title.textContent = formatMonthDate(date);
-    popover.appendChild(title);
-
-    if (entries.length) {
-        entries.forEach(entry => {
-            const entryNode = document.createElement("div");
-            entryNode.className = "monthly-checkin-popover-entry";
-            const author = document.createElement("span");
-            author.textContent = entry.displayName;
-            const body = document.createElement("p");
-            body.textContent = entry.body;
-            entryNode.append(author, body);
-            popover.appendChild(entryNode);
-        });
-    } else {
-        const empty = document.createElement("p");
-        empty.className = "monthly-checkin-popover-empty";
-        empty.textContent = "No check-in yet.";
-        popover.appendChild(empty);
-    }
-
+function renderMonthlyCalendar(pact, container, { interactive = true, reopen = false } = {}) {
     const parts = currentMonthDate();
-    const today = `${parts.year}-${parts.month}-${parts.day}`;
-    if (pact.status === "active" && date <= today) {
-        const addCheckin = document.createElement("button");
-        addCheckin.type = "button";
-        addCheckin.className = "monthly-checkin-popover-action";
-        addCheckin.textContent = entries.length ? "+ Add another check-in" : "+ Add check-in";
-        addCheckin.addEventListener("click", () => {
-            closeMonthlyCheckinPopover();
-            openMonthlyCheckin(date);
-        });
-        popover.appendChild(addCheckin);
-    }
-
-    document.body.appendChild(popover);
-    const anchorRect = anchor.getBoundingClientRect();
-    const width = Math.min(280, window.innerWidth - 32);
-    const left = Math.max(16, Math.min(anchorRect.left + (anchorRect.width / 2) - (width / 2), window.innerWidth - width - 16));
-    popover.style.width = `${width}px`;
-    popover.style.left = `${left}px`;
-    let top = anchorRect.bottom + 8;
-    if (top + popover.offsetHeight > window.innerHeight - 16) top = Math.max(16, anchorRect.top - popover.offsetHeight - 8);
-    popover.style.top = `${top}px`;
-
-    monthlyCheckinPopover = popover;
-    monthlyCheckinPopoverDismiss = event => {
-        if (event.type === "keydown") {
-            if (event.key === "Escape") closeMonthlyCheckinPopover();
-            return;
-        }
-        if (!popover.contains(event.target) && !anchor.contains(event.target)) closeMonthlyCheckinPopover();
-    };
-    requestAnimationFrame(() => {
-        if (monthlyCheckinPopover !== popover) return;
-        document.addEventListener("pointerdown", monthlyCheckinPopoverDismiss, true);
-        document.addEventListener("keydown", monthlyCheckinPopoverDismiss, true);
+    window.GymPactCheckinCalendar.render(pact, container, {
+        interactive, reopen,
+        viewerId: sessionStorage.getItem("gymPactSelectedAthleteId"),
+        today: `${parts.year}-${parts.month}-${parts.day}`,
+        selectedDate: monthlySelectedDate,
+        formatDate: formatMonthDate,
+        onSelect: date => { monthlySelectedDate = date; },
+        onAdd: (date, pactId) => openMonthlyCheckin(date, { fromCalendar: true, pactId })
     });
-}
-
-function renderMonthlyCalendar(pact, container, { interactive = true } = {}) {
-    const calendar = document.createElement("div");
-    calendar.className = "monthly-calendar";
-    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(day => {
-        const label = document.createElement("span"); label.className = "monthly-calendar-weekday"; label.textContent = day; calendar.appendChild(label);
-    });
-    const start = new Date(`${pact.monthStart}T12:00:00`);
-    const days = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
-    const checkinDates = new Set((pact.checkins || []).map(checkin => checkin.date));
-    const parts = currentMonthDate();
-    const today = `${parts.year}-${parts.month}-${parts.day}`;
-    for (let index = 0; index < start.getDay(); index += 1) calendar.appendChild(document.createElement("span"));
-    for (let day = 1; day <= days; day += 1) {
-        const date = `${pact.monthStart.slice(0, 8)}${String(day).padStart(2, "0")}`;
-        const button = document.createElement("button"); button.type = "button"; button.className = "monthly-calendar-day"; button.textContent = day;
-        if (date === today) button.classList.add("is-today");
-        if (checkinDates.has(date)) button.classList.add("has-checkin");
-        if (interactive && date === monthlySelectedDate) button.classList.add("is-selected");
-        if (!interactive || (pact.status === "active" && date > today)) button.disabled = true;
-        if (interactive) {
-            button.addEventListener("click", () => {
-                monthlySelectedDate = date;
-                calendar.querySelectorAll(".monthly-calendar-day.is-selected").forEach(dayButton => dayButton.classList.remove("is-selected"));
-                button.classList.add("is-selected");
-                openMonthlyCheckinPopover(pact, date, button);
-            });
-        }
-        calendar.appendChild(button);
-    }
-    container.appendChild(calendar);
 }
 
 function sortMonthlyJourneyEntries(entries) {
@@ -4376,7 +4281,7 @@ function renderHomeMonthPact() {
 
 }
 
-function renderMonthPact() {
+function renderMonthPact({ reopenCalendarDate } = {}) {
     if (!monthPactContent) return;
     closeMonthlyCheckinPopover();
     monthPactContent.innerHTML = "";
@@ -4429,7 +4334,10 @@ function renderMonthPact() {
     const statusLabels = { pending: "Pending", upcoming: "Upcoming", active: "Active", completed: "Complete", failed: "Failed" };
     appendMonthHeader(monthlyPact.monthLabel, statusLabels[monthlyPact.status] || monthlyPact.status);
 
-    if (["active", "completed", "failed"].includes(monthlyPact.status)) renderMonthlyCalendar(monthlyPact, card);
+    if (["active", "completed", "failed"].includes(monthlyPact.status)) {
+        const reopen = Boolean(reopenCalendarDate && monthlySelectedDate === reopenCalendarDate && activeDashboardTab === "pact");
+        renderMonthlyCalendar(monthlyPact, card, { reopen });
+    }
 
     const goalSection = document.createElement("section");
     const people = document.createElement("div");
@@ -4480,9 +4388,9 @@ function renderMonthPact() {
     monthPactContent.appendChild(card);
 }
 
-async function loadMonthlyPact({ preserveOnError = false } = {}) {
+async function loadMonthlyPact({ preserveOnError = false, reopenCalendarDate } = {}) {
     if (!monthPactContent) return;
-    try { const { data, error } = await monthlyRequest("get"); if (error) throw error; monthlyPact = data?.pact || null; monthlyCandidate = data || null; renderMonthPact(); renderHomeMonthPact(); renderHomeToday(); renderHomeMonthPactDetail(); }
+    try { const { data, error } = await monthlyRequest("get"); if (error) throw error; monthlyPact = data?.pact || null; monthlyCandidate = data || null; renderMonthPact({ reopenCalendarDate }); renderHomeMonthPact(); renderHomeToday(); renderHomeMonthPactDetail(); }
     catch (error) { console.error("Unable to load Month Pact.", error); if (preserveOnError) throw error; monthPactContent.innerHTML = '<p class="month-pact-copy">We couldn’t load the Month Pact. Please refresh and try again.</p>'; homeMonthPactContent.innerHTML = '<p class="month-pact-copy">We couldn’t load the Month Pact. Please refresh and try again.</p>'; }
 }
 
@@ -4515,16 +4423,19 @@ function openMonthlySign() {
         }
     });
 }
-function openMonthlyCheckin(date) {
+function openMonthlyCheckin(date, { fromCalendar = false, pactId } = {}) {
+    if (!monthlyPact || fromCalendar && monthlyPact.id !== pactId) return;
+    monthlyCheckinCalendarPactId = fromCalendar ? pactId : null;
     monthlyCheckinDate = date;
     const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
-    const existing = (monthlyPact?.checkins || []).filter(entry => entry.userId === athleteId && entry.date === date && entry.entryKind !== "progress")
+    const existing = !fromCalendar && (monthlyPact.checkins || []).filter(entry => entry.userId === athleteId && entry.date === date && entry.entryKind !== "progress")
         .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")))[0];
     modal("monthly-checkin-date").textContent = `${formatMonthDate(date)} · Shared with your Pact partner`;
     modal("monthly-checkin-text").value = existing?.body || "";
     modal("save-monthly-checkin").textContent = existing ? "Save changes" : "Save check-in";
     setMonthlyError("monthly-checkin-error");
     modal("monthly-checkin-modal").style.display = "flex";
+    if (fromCalendar) modal("monthly-checkin-text").focus();
 }
 
 function openMonthlyProgressUpdate(commitment) {
@@ -4573,7 +4484,18 @@ modal("save-monthly-sign").addEventListener("click", async () => {
 modal("cancel-monthly-checkin").addEventListener("click", () => { modal("monthly-checkin-modal").style.display = "none"; });
 modal("save-monthly-checkin").addEventListener("click", async () => {
     const button = modal("save-monthly-checkin"), body = modal("monthly-checkin-text").value.trim(); if (!body) return setMonthlyError("monthly-checkin-error", "Write a short check-in first.");
-    button.disabled = true; try { const { error } = await monthlyRequest("checkin", { pactId: monthlyPact.id, date: monthlyCheckinDate, body }); if (error) throw error; modal("monthly-checkin-modal").style.display = "none"; await loadMonthlyPact(); } catch { setMonthlyError("monthly-checkin-error", "We couldn’t save that check-in. Please try again."); } finally { button.disabled = false; }
+    if (button.disabled || !monthlyPact) return;
+    const date = monthlyCheckinDate;
+    const append = Boolean(monthlyCheckinCalendarPactId);
+    if (append && monthlyCheckinCalendarPactId !== monthlyPact.id) return setMonthlyError("monthly-checkin-error", "This check-in is no longer available.");
+    button.disabled = true;
+    try {
+        const { data, error } = await monthlyRequest("checkin", { pactId: monthlyPact.id, date, body, append });
+        if (error || data?.error) throw error || new Error(data.error);
+        modal("monthly-checkin-modal").style.display = "none";
+        await loadMonthlyPact({ reopenCalendarDate: append ? date : undefined });
+    } catch { setMonthlyError("monthly-checkin-error", "We couldn’t save that check-in. Please try again."); }
+    finally { button.disabled = false; }
 });
 modal("cancel-monthly-progress").addEventListener("click", () => { modal("monthly-progress-modal").style.display = "none"; monthlyProgressCommitmentId = null; });
 modal("monthly-progress-form").addEventListener("submit", async event => {

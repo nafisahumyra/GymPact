@@ -3,6 +3,8 @@ const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
 const athleteName = localStorage.getItem("currentUser") || "Athlete";
 const dataEnvironment = "dev";
 const state = { pact: null, weeklyCandidate: null, renewalCandidate: null, recentCustomRequirements: [], month: null, monthCandidate: null, workouts: [], trackers: [] };
+let devCalendarDate = null;
+let devCalendarPactId = null;
 let devProgressParticipantId = athleteId;
 let devProgressRequirementType = "workouts";
 const $ = selector => document.querySelector(selector);
@@ -85,7 +87,8 @@ async function respondToDevWeeklyRequest(action, pact, card) {
   }
 }
 
-function renderMonthlyPact() {
+function renderMonthlyPact({ reopenDate } = {}) {
+  window.GymPactCheckinCalendar.close();
   const month = state.month;
   const pending = month?.status === "pending";
   const canSign = pending && month.recipientId === athleteId;
@@ -93,6 +96,23 @@ function renderMonthlyPact() {
   const recipient = month?.participants?.find(person => person.userId === month.recipientId)?.displayName;
   const response = recipient ? `Waiting for ${recipient}’s response.` : "Waiting for your partner’s response.";
   $("#preview-monthly-pact").innerHTML = month ? html`<article class="preview-card"><h3>${escapeHtml(month.monthLabel)}</h3><p>${pending ? "Pending" : escapeHtml(month.status)}</p>${(month.commitments || []).map(commitment => `<div class="preview-requirement"><span>${escapeHtml(commitment.displayName || "Athlete")}</span>${pending ? "" : `<strong>${commitment.completedAt ? "✓ Achieved" : "In progress"}</strong>`}<span>${escapeHtml(commitment.goal)}</span></div>`).join("")}<p><strong>Shared consequence</strong><br>${escapeHtml(month.consequence)}</p>${waiting ? `<p class="preview-reminder">${escapeHtml(response)}</p>` : ""}${canSign ? '<button class="preview-primary" type="button" data-sign-monthly-pact>Review & sign</button>' : ""}</article>` : '<article class="preview-empty"><h4>No Month Pact</h4><button class="preview-primary" type="button" data-create-monthly-pact>+ Create monthly Pact</button></article>';
+  if (month && ["active", "completed", "failed"].includes(month.status)) {
+    const today = gymPactDay(new Date());
+    if (devCalendarPactId !== month.id) {
+      devCalendarPactId = month.id;
+      devCalendarDate = month.status === "active" && today >= month.monthStart && today <= month.monthEnd
+        ? today : month.checkins?.map(entry => entry.date).sort().at(-1) || month.monthStart;
+    }
+    const card = $("#preview-monthly-pact .preview-card");
+    const calendar = document.createElement("div");
+    card.children[1].after(calendar);
+    window.GymPactCheckinCalendar.render(month, calendar, {
+      today, viewerId: athleteId, selectedDate: devCalendarDate, reopen: Boolean(reopenDate && reopenDate === devCalendarDate),
+      formatDate,
+      onSelect: date => { devCalendarDate = date; },
+      onAdd: (date, pactId) => openDevMonthlyCheckin(date, { fromCalendar: true, pactId })
+    });
+  }
 }
 
 function openDevMonthlyJourney() {
@@ -116,7 +136,7 @@ function openDevMonthlyJourney() {
     screen.innerHTML = html`<button class="journey-back" type="button" data-close-monthly-journey>← Home</button><header class="journey-top"><span></span><h2>${escapeHtml(monthName || month.monthLabel)}${year ? ` <span>${escapeHtml(year)}</span>` : ""}</h2></header><div class="journey-people" role="group" aria-label="Whose goal and journey">${people}</div><section class="journey-goal"><div class="journey-goal-meta"><span>${escapeHtml(own ? "Your goal" : `${selected.displayName}’s goal`)}</span><span class="journey-goal-status${selected.completedAt ? " achieved" : ""}">${selected.completedAt ? "Achieved" : "In progress"}</span></div><p>${escapeHtml(selected.goal)}</p>${progress}</section><section><header class="journey-head"><h3>Journey</h3>${mayAdd ? '<button type="button" class="journey-add" data-add-dev-monthly-checkin>＋ Add check-in</button>' : ""}</header><ol class="journey-timeline" aria-label="Monthly check-ins">${rows}<li class="journey-event is-start"><span class="journey-dot" aria-hidden="true"></span><time datetime="${escapeHtml(month.monthStart)}">${escapeHtml(formatJourneyDate(month.monthStart))}</time><p>Challenge started</p></li></ol></section><section class="journey-consequence"><div><small>Shared consequence</small><p>${escapeHtml(month.consequence)}</p></div></section>`;
     screen.querySelectorAll("[data-journey-person]").forEach(button => button.addEventListener("click", () => { selectedId = button.dataset.journeyPerson; render(); }));
     screen.querySelector("[data-close-monthly-journey]").addEventListener("click", () => showTab("home"));
-    screen.querySelector("[data-add-dev-monthly-checkin]")?.addEventListener("click", openDevMonthlyCheckin);
+    screen.querySelector("[data-add-dev-monthly-checkin]")?.addEventListener("click", () => openDevMonthlyCheckin());
     screen.querySelector("[data-update-dev-monthly-progress]")?.addEventListener("click", () => openDevMonthlyProgressUpdate(selected));
   };
   render(); showTab("monthly-detail");
@@ -143,11 +163,33 @@ function openDevWeeklyComparison() {
   showTab("weekly-detail");
 }
 
-function openDevMonthlyCheckin() {
-  const month = state.month; const today = gymPactDay(new Date()); if (!month || month.status !== "active" || today < month.monthStart || today > month.monthEnd) return;
-  const existing = (month.checkins || []).filter(item => item.userId === athleteId && item.date === today && item.entryKind !== "progress").sort((a,b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))[0];
-  openDialog(`<form class="preview-modal" id="preview-monthly-checkin-form"><div class="preview-modal-head"><h3>Today’s check-in</h3><button type="button" data-close-dialog>Cancel</button></div><label for="preview-monthly-checkin-text">What did you complete?<textarea id="preview-monthly-checkin-text" required maxlength="1000" rows="3" placeholder="Write a short check-in">${escapeHtml(existing?.body || "")}</textarea></label><p class="preview-form-error" aria-live="polite"></p><div class="preview-modal-actions"><button type="button" data-close-dialog>Cancel</button><button class="preview-primary" type="submit">${existing ? "Save changes" : "Save check-in"}</button></div></form>`);
-  $("#preview-monthly-checkin-form").addEventListener("submit", async event => { event.preventDefault(); const body = $("#preview-monthly-checkin-text").value.trim(); const error = event.currentTarget.querySelector(".preview-form-error"); if (!body) { error.textContent = "Write a short check-in first."; return; } const result = await GymPactSupabase.getClient().functions.invoke("monthly-pacts", { body: { action: "checkin", pactId: month.id, sessionToken: token, userId: athleteId, date: today, body, dataEnvironment } }); if (result.error || result.data?.error) { error.textContent = result.data?.error || "Couldn’t save that check-in."; return; } closeActionDialog(); await loadPreview(); openDevMonthlyJourney(); });
+function openDevMonthlyCheckin(selectedDate, { fromCalendar = false, pactId } = {}) {
+  const month = state.month;
+  const today = gymPactDay(new Date());
+  const date = selectedDate || today;
+  if (!month || month.status !== "active" || date < month.monthStart || date > month.monthEnd || date > today || fromCalendar && month.id !== pactId) return;
+  const existing = !fromCalendar && (month.checkins || []).filter(item => item.userId === athleteId && item.date === date && item.entryKind !== "progress").sort((a,b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))[0];
+  openDialog(`<form class="preview-modal" id="preview-monthly-checkin-form"><div class="preview-modal-head"><h3>${fromCalendar ? `Check-in · ${escapeHtml(formatDate(date))}` : "Today’s check-in"}</h3><button type="button" data-close-dialog>Cancel</button></div><label for="preview-monthly-checkin-text">What did you complete?<textarea id="preview-monthly-checkin-text" required maxlength="1000" rows="3" placeholder="Write a short check-in">${escapeHtml(existing?.body || "")}</textarea></label><p class="preview-form-error" aria-live="polite"></p><div class="preview-modal-actions"><button type="button" data-close-dialog>Cancel</button><button class="preview-primary" type="submit">${existing ? "Save changes" : "Save check-in"}</button></div></form>`);
+  if (fromCalendar) $("#preview-monthly-checkin-text").focus();
+  $("#preview-monthly-checkin-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = $("#preview-monthly-checkin-text").value.trim();
+    const error = form.querySelector(".preview-form-error");
+    const save = form.querySelector("[type=submit]");
+    if (save.disabled) return;
+    if (!body) { error.textContent = "Write a short check-in first."; return; }
+    save.disabled = true;
+    try {
+      const result = await GymPactSupabase.getClient().functions.invoke("monthly-pacts", { body: { action: "checkin", pactId: month.id, sessionToken: token, userId: athleteId, date, body, append: fromCalendar, dataEnvironment } });
+      if (result.error || result.data?.error) throw new Error(result.data?.error || "Couldn’t save that check-in.");
+      closeActionDialog();
+      await loadPreview();
+      if (fromCalendar && state.month?.id === month.id) renderMonthlyPact({ reopenDate: date });
+      else if (!fromCalendar) openDevMonthlyJourney();
+    } catch (failure) { error.textContent = failure.message || "Couldn’t save that check-in."; }
+    finally { save.disabled = false; }
+  });
 }
 
 function openDevMonthlyProgressUpdate(commitment) {
@@ -178,9 +220,9 @@ function openDevWeeklyAccept() { const pact = state.pact; if (!pact || pact.stat
 function openMonthlyPactWizard(mode = "create") { if (!window.GymPactMonthlyWizard) return; const month = state.month; const sender = month?.commitments?.find(item => item.userId === month.createdBy); const options = mode === "accept" ? { mode, monthStart: month.monthStart, monthLabel: month.monthLabel, partnerName: sender?.displayName || "Your partner", partnerGoal: sender?.goal || "", consequence: month.consequence } : { mode, monthStart: state.monthCandidate?.candidateMonth, monthLabel: state.monthCandidate?.candidateLabel || "Upcoming month", partnerName: state.monthCandidate?.partner?.displayName || "Your Pact partner" }; window.GymPactMonthlyWizard.open({ ...options, onSubmit: async values => { const action = mode === "accept" ? "sign" : "create"; const body = mode === "accept" ? { action, pactId: month.id, sessionToken: token, userId: athleteId, dataEnvironment, ...values } : { action, sessionToken: token, userId: athleteId, dataEnvironment, ...values }; const result = await GymPactSupabase.getClient().functions.invoke("monthly-pacts", { body }); if (result.error || result.data?.error) throw new Error(result.data?.error || "Couldn’t save the Dev Month Pact."); await loadPreview(); showTab("pacts"); document.querySelector('[data-pact-view="monthly"]').click(); } }); }
 function openPhoto(src) { const dialog = $("#preview-photo-dialog"); dialog.querySelector("img").src = src; dialog.showModal(); }
 $("#preview-photo-dialog button").addEventListener("click", () => $("#preview-photo-dialog").close()); $("#preview-photo-dialog").addEventListener("click", event => { if (event.target === $("#preview-photo-dialog")) event.currentTarget.close(); }); actionDialog.addEventListener("click", event => { if (event.target === actionDialog) closeActionDialog(); });
-function showTab(tab) { document.querySelectorAll("[data-preview-screen]").forEach(screen => { const active = screen.dataset.previewScreen === tab; screen.hidden = !active; screen.classList.toggle("is-active", active); }); document.querySelectorAll(".preview-nav [data-preview-tab]").forEach(button => button.classList.toggle("is-active", button.dataset.previewTab === tab)); $("#preview-main").scrollTo?.({ top: 0, behavior: "instant" }); }
+function showTab(tab) { window.GymPactCheckinCalendar.close(); document.querySelectorAll("[data-preview-screen]").forEach(screen => { const active = screen.dataset.previewScreen === tab; screen.hidden = !active; screen.classList.toggle("is-active", active); }); document.querySelectorAll(".preview-nav [data-preview-tab]").forEach(button => button.classList.toggle("is-active", button.dataset.previewTab === tab)); $("#preview-main").scrollTo?.({ top: 0, behavior: "instant" }); }
 document.addEventListener("click", event => { const tab = event.target.closest("[data-preview-tab]"); if (tab) showTab(tab.dataset.previewTab); if (event.target.closest("[data-open-weekly-comparison]")) openDevWeeklyComparison(); if (event.target.closest("[data-open-monthly-journey]")) openDevMonthlyJourney(); if (event.target.closest("[data-open-workout]")) openWorkout(); if (event.target.closest("[data-add-tracker]")) openTrackerChooser(); if (event.target.closest("[data-create-weekly-pact]")) openWeeklyPact(); if (event.target.closest("[data-accept-weekly-pact]")) openDevWeeklyAccept(); if (event.target.closest("[data-renew-weekly-pact]")) openWeeklyPact({ renewal: true }); if (event.target.closest("[data-dismiss-weekly-renewal]") && state.renewalCandidate) { sessionStorage.setItem(`gymPactWeeklyRenewalDeferred:dev:${athleteId}:${state.renewalCandidate.id}`, "1"); renderPacts(); } if (event.target.closest("[data-create-monthly-pact]")) openMonthlyPactWizard(); if (event.target.closest("[data-sign-monthly-pact]")) openMonthlyPactWizard("accept"); const log = event.target.closest("[data-log-tracker]"); if (log) openTrackerLog(Number(log.dataset.logTracker)); if (event.target.closest("[data-reset-dev]")) resetDevData(); });
-document.querySelectorAll("[data-pact-view]").forEach(button => button.addEventListener("click", () => { document.querySelectorAll("[data-pact-view]").forEach(item => item.classList.toggle("is-active", item === button)); $("#preview-weekly-pact").hidden = button.dataset.pactView !== "weekly"; $("#preview-monthly-pact").hidden = button.dataset.pactView !== "monthly"; }));
+document.querySelectorAll("[data-pact-view]").forEach(button => button.addEventListener("click", () => { window.GymPactCheckinCalendar.close(); document.querySelectorAll("[data-pact-view]").forEach(item => item.classList.toggle("is-active", item === button)); $("#preview-weekly-pact").hidden = button.dataset.pactView !== "weekly"; $("#preview-monthly-pact").hidden = button.dataset.pactView !== "monthly"; }));
 async function resetDevData() { if (!window.confirm("Reset Dev test data? This permanently deletes Dev pacts, workouts, trackers, logs, and Dev-owned photos only. Your main-app data will not be affected.")) return; const result = await GymPactSupabase.getClient().functions.invoke("reset-dev-data", { body: { sessionToken: token, dataEnvironment } }); if (result.error || result.data?.error) { window.alert(result.data?.error || "Couldn’t reset Dev test data."); return; } Object.assign(state, { pact: null, month: null, workouts: [], trackers: [] }); await loadPreview(); showTab("home"); }
 async function loadPreview() { const supabase = GymPactSupabase.getClient(); const [pactResult, workoutResult, trackerResult, monthResult] = await Promise.all([supabase.functions.invoke("get-current-pact", { body: { sessionToken: token, dataEnvironment } }), supabase.functions.invoke("list-workouts", { body: { sessionToken: token, dataEnvironment } }), supabase.functions.invoke("get-exercise-progress", { body: { sessionToken: token, userId: athleteId, dataEnvironment } }), supabase.functions.invoke("monthly-pacts", { body: { action: "get", sessionToken: token, userId: athleteId, dataEnvironment } })]); state.pact = pactResult.data?.pact || null; state.weeklyCandidate = pactResult.data?.weeklyCandidate || null; state.renewalCandidate = pactResult.data?.renewalCandidate || null; state.recentCustomRequirements = pactResult.data?.recentCustomRequirements || []; state.workouts = Array.isArray(workoutResult.data?.workouts) ? workoutResult.data.workouts : []; state.trackers = (trackerResult.data?.trackers || []).filter(tracker => tracker.exerciseName !== "Steps"); state.month = monthResult.data?.pact || null; state.monthCandidate = monthResult.data || null; renderHome(); renderActivity(); renderProgress(); renderPacts(); }
 loadPreview().catch(error => { console.error("Unable to load preview layout", error); document.querySelectorAll(".preview-screen").forEach(screen => { if (!screen.hidden) screen.insertAdjacentHTML("beforeend", '<p class="preview-reminder">Couldn’t load current data. Your original layout remains available.</p>'); }); });
