@@ -18,10 +18,10 @@ function refreshHomeGreeting() {
 }
 
 document.addEventListener("pointerdown", event => {
-    if (homeTodayPopup && !homeTodaySection?.contains(event.target)) { clearTimeout(homeTodayDismissTimer); homeTodayPopup = null; renderHomeToday(); }
+    if (homeTodayPopup && !homeTodayList?.contains(event.target)) closeHomeTodayPopup();
 });
 document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && homeTodayPopup) { clearTimeout(homeTodayDismissTimer); homeTodayPopup = null; renderHomeToday(); }
+    if (event.key === "Escape" && homeTodayPopup) closeHomeTodayPopup({ returnFocus: homeTodayList?.contains(document.activeElement) });
 });
 
 
@@ -3605,11 +3605,12 @@ function renderProgressRace() {
     summaryCard.className = "progress-goal-summary";
     summaryCard.innerHTML = `<p>${selectedStripRequirement ? getRequirementText(selectedStripRequirement) : "Requirement"}</p><strong>${value.completed.toLocaleString()} / ${value.target.toLocaleString()}${selectedStripRequirement?.unit ? ` ${selectedStripRequirement.unit}` : ""}</strong><span>${remaining === 0 ? "Goal complete." : `${remaining.toLocaleString()} ${selectedStripRequirement?.unit || requirementCopy(selectedStripRequirement?.type || selectedType, remaining)} to the finish.`}</span>`;
     progressRaceContainer.appendChild(summaryCard);
-    if (selectedStripRequirement?.type === "custom" && selectedParticipant?.userId === viewerId) {
-        const log = document.createElement("button");
-        log.type = "button"; log.className = "progress-custom-log"; log.textContent = `Log ${selectedStripRequirement.customName || "amount"}`;
-        log.addEventListener("click", () => openCustomRequirementEntries(selectedStripRequirement, challenge));
-        progressRaceContainer.appendChild(log);
+    // Once a goal drops off Today, keep its existing entries reachable for corrections.
+    if (selectedStripRequirement?.type === "custom" && selectedParticipant?.userId === viewerId && remaining === 0) {
+        const manage = document.createElement("button");
+        manage.type = "button"; manage.className = "progress-custom-log"; manage.textContent = "Manage entries";
+        manage.addEventListener("click", () => openCustomRequirementEntries(selectedStripRequirement, challenge));
+        progressRaceContainer.appendChild(manage);
     }
 
     const race = getProgressRaceMotion(challenge, viewerId, selectedType, participants, selectedParticipant.userId);
@@ -3733,6 +3734,26 @@ function renderCurrentChallenge(challenge) {
 
 }
 
+function focusHomeTodayRow(key) {
+    Array.from(homeTodayList.querySelectorAll(".home-todo")).find(button => button.dataset.todayKey === key)?.focus({ preventScroll: true });
+}
+
+function closeHomeTodayPopup({ returnFocus = false } = {}) {
+    const key = homeTodayPopup;
+    clearTimeout(homeTodayDismissTimer);
+    homeTodayPopup = null;
+    renderHomeToday();
+    if (returnFocus && key) focusHomeTodayRow(key);
+}
+
+function scheduleHomeTodayDismissal() {
+    homeTodayDismissTimer = setTimeout(() => {
+        const popup = homeTodayList.querySelector(".home-todo-popup");
+        if (popup?.contains(document.activeElement) || popup?.matches(":hover")) scheduleHomeTodayDismissal();
+        else closeHomeTodayPopup({ returnFocus: homeTodayList.contains(document.activeElement) });
+    }, 6000);
+}
+
 function renderHomeToday() {
     if (!homeTodaySection || !homeTodayList) return;
     // Do not briefly present an incomplete daily list while the current pact
@@ -3750,20 +3771,83 @@ function renderHomeToday() {
     const ownWeekly = activeWeekly?.progress?.find(person => person.userId === athleteId);
     const workouts = ownWeekly?.requirements?.find(item => item.type === "workouts");
     const workoutToday = (activeWeekly?.workoutDays?.[athleteId] || []).some(item => item.date === today);
-    if (workouts && Number(workouts.completed) < Number(workouts.targetAmount)) tasks.push({ key: "workout", label: "Fit in a workout", done: workoutToday, open: workoutToday ? "Workout logged" : "Log a workout to check this off" });
+    if (workouts && Number(workouts.completed) < Number(workouts.targetAmount)) tasks.push({ key: "workout", label: "Fit in a workout", done: workoutToday, open: workoutToday ? "Workout logged" : "Log a workout to check this off", actionLabel: "Log workout", action: () => { workoutModal.style.display = "flex"; closeModalButton.focus(); } });
     const ownMonth = monthlyPact?.status === "active" && monthlyPact.commitments?.find(item => item.userId === athleteId);
     const checkinToday = Boolean(ownMonth && monthlyPact.checkins?.some(item => item.userId === athleteId && item.date === today));
-    if (ownMonth && (!ownMonth.completedAt || getCalendarDayInGymPactTimeZone(ownMonth.completedAt) === today)) tasks.push({ key: "month", label: "Work toward your monthly goal", done: Boolean(ownMonth.completedAt) || checkinToday, open: Boolean(ownMonth.completedAt) || checkinToday ? "Check-in submitted" : "Add a check-in to mark this complete" });
+    if (ownMonth && (!ownMonth.completedAt || getCalendarDayInGymPactTimeZone(ownMonth.completedAt) === today)) tasks.push({ key: "month", label: "Work toward your monthly goal", done: Boolean(ownMonth.completedAt) || checkinToday, open: Boolean(ownMonth.completedAt) || checkinToday ? "Check-in submitted" : "Add a check-in to mark this complete", actionLabel: "Add monthly check-in", action: canAddMonthlyJourneyCheckin(athleteId) ? () => { openMonthlyCheckin(today); modal("monthly-checkin-text").focus(); } : null });
     const steps = ownWeekly?.requirements?.find(item => item.type === "steps"); const stepPacing = activeWeekly?.todayStepPacing || homeTodayStepData?.pacing;
     if (steps && !stepPacing) tasks.push({ key: "steps", label: "Checking today’s steps…", done: false, loading: true, open: "Checking today’s steps…" });
-    if (steps && stepPacing && Number(stepPacing.weeklyTotal) < Number(stepPacing.target)) { const remaining = Math.max(0, Number(stepPacing.suggestedSteps) - Number(stepPacing.total || 0)); tasks.push({ key: "steps", label: remaining ? `Walk ${remaining.toLocaleString()} steps` : "Today’s step pace reached", done: remaining === 0, open: remaining === 0 ? "Today’s step pace reached" : "Update step tracker" }); }
-    const customRequirement = ownWeekly?.requirements?.find(item => item.type === "custom" && Number(item.rawCompleted ?? item.completed ?? 0) < Number(item.targetAmount));
-    if (customRequirement) {
+    if (steps && stepPacing && Number(stepPacing.weeklyTotal) < Number(stepPacing.target)) { const remaining = Math.max(0, Number(stepPacing.suggestedSteps) - Number(stepPacing.total || 0)); tasks.push({ key: "steps", label: remaining ? `Walk ${remaining.toLocaleString()} steps` : "Today’s step pace reached", done: remaining === 0, open: remaining === 0 ? "Today’s step pace reached" : "Update step tracker", actionLabel: "Update steps", action: () => openDailyStepsForDate(today) }); }
+    for (const customRequirement of ownWeekly?.requirements?.filter(item => item.type === "custom" && Number(item.rawCompleted ?? item.completed ?? 0) < Number(item.targetAmount)) || []) {
         const name = customRequirement.customName?.trim();
-        tasks.push({ key: `custom-${customRequirement.id}`, label: name ? `Work towards goal of ${name}` : "Work towards your goal", done: false, open: `Log ${customRequirement.customName || "your custom goal"}` });
+        const actionLabel = `Log ${name || "your goal"}`;
+        tasks.push({ key: `custom-${customRequirement.id}`, label: name ? `Work towards goal of ${name}` : "Work towards your goal", done: false, open: actionLabel, actionLabel, action: () => openCustomRequirementEntries(customRequirement, activeWeekly) });
     }
-    homeTodaySection.hidden = tasks.length === 0 || activeDashboardTab !== "overview" || homeMonthPactDetailOpen || pactProgressDetailsOpen; homeTodayCount.textContent = `${tasks.filter(task => task.done).length} of ${tasks.length}`; homeTodayList.replaceChildren();
-    tasks.forEach(task => { const row = document.createElement("div"); row.className = "home-todo-row"; const button = document.createElement("button"); button.type = "button"; button.disabled = Boolean(task.loading); button.className = `home-todo${task.done ? " is-complete" : ""}`; button.setAttribute("aria-expanded", String(homeTodayPopup === task.key)); const box = document.createElement("span"); box.className = "home-todo-box"; box.setAttribute("aria-hidden", "true"); box.textContent = task.done ? "✓" : ""; const label = document.createElement("span"); label.textContent = task.label; button.append(box, label); button.addEventListener("click", event => { event.stopPropagation(); clearTimeout(homeTodayDismissTimer); homeTodayPopup = homeTodayPopup === task.key ? null : task.key; renderHomeToday(); if (homeTodayPopup) homeTodayDismissTimer = setTimeout(() => { homeTodayPopup = null; renderHomeToday(); }, 3500); }); row.appendChild(button); if (homeTodayPopup === task.key) { const popup = document.createElement("div"); popup.className = "home-todo-popup"; popup.id = `home-todo-${task.key}`; popup.textContent = task.open; row.appendChild(popup); } homeTodayList.appendChild(row); });
+    homeTodaySection.hidden = tasks.length === 0 || activeDashboardTab !== "overview" || homeMonthPactDetailOpen || pactProgressDetailsOpen;
+    homeTodayCount.textContent = `${tasks.filter(task => task.done).length} of ${tasks.length}`;
+    if (homeTodaySection.hidden || !tasks.some(task => task.key === homeTodayPopup && !task.loading)) {
+        clearTimeout(homeTodayDismissTimer);
+        homeTodayPopup = null;
+    }
+    const focusedRow = document.activeElement?.closest(".home-todo-row");
+    const focusedKey = focusedRow?.querySelector(".home-todo")?.dataset.todayKey;
+    const focusWasOnAction = document.activeElement?.matches(".home-todo-action");
+    homeTodayList.replaceChildren();
+    for (const task of tasks) {
+        const expanded = homeTodayPopup === task.key;
+        const popupId = `home-todo-${task.key}`;
+        const row = document.createElement("div");
+        row.className = "home-todo-row";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.disabled = Boolean(task.loading);
+        button.dataset.todayKey = task.key;
+        button.className = `home-todo${task.done ? " is-complete" : ""}`;
+        button.setAttribute("aria-expanded", String(expanded));
+        const box = document.createElement("span");
+        box.className = "home-todo-box";
+        box.setAttribute("aria-hidden", "true");
+        box.textContent = task.done ? "✓" : "";
+        const label = document.createElement("span");
+        label.textContent = task.label;
+        button.append(box, label);
+        button.addEventListener("click", () => {
+            clearTimeout(homeTodayDismissTimer);
+            homeTodayPopup = expanded ? null : task.key;
+            renderHomeToday();
+            focusHomeTodayRow(task.key);
+            if (homeTodayPopup) scheduleHomeTodayDismissal();
+        });
+        row.appendChild(button);
+        if (expanded) {
+            const popup = document.createElement("div");
+            popup.className = "home-todo-popup";
+            popup.id = popupId;
+            const message = document.createElement("span");
+            message.id = `${popupId}-message`;
+            message.textContent = task.open;
+            popup.appendChild(message);
+            button.setAttribute("aria-controls", popupId);
+            button.setAttribute("aria-describedby", message.id);
+            if (!task.done && task.action) {
+                const action = document.createElement("button");
+                action.type = "button";
+                action.className = "home-todo-action";
+                action.setAttribute("aria-label", task.actionLabel);
+                action.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+                action.addEventListener("click", () => {
+                    closeHomeTodayPopup({ returnFocus: true });
+                    task.action();
+                });
+                popup.appendChild(action);
+            }
+            row.appendChild(popup);
+        }
+        homeTodayList.appendChild(row);
+        if (focusedKey === task.key && !homeTodaySection.hidden) {
+            (focusWasOnAction && row.querySelector(".home-todo-action") || button).focus({ preventScroll: true });
+        }
+    }
 }
 
 async function loadHomeTodaySteps() {

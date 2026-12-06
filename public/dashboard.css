@@ -17,7 +17,13 @@ button.home-todo { display: flex; align-items: center; gap: 14px; box-sizing: bo
 .home-todo-box { display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; flex: 0 0 22px; border: 1.5px solid #afc2aa; border-radius: 50%; color: #d5ebcb; font-size: 13px; line-height: 1; }
 .home-todo.is-complete > span:last-child { color: #94a38e; text-decoration: line-through; text-decoration-thickness: 1px; }
 .home-todo.is-complete .home-todo-box { border-color: #688d55; background: #314c29; }
-.home-todo-popup { position: absolute; bottom: calc(100% - 2px); left: 36px; z-index: 12; box-sizing: border-box; width: max-content; max-width: calc(100% - 48px); padding: 8px 11px; border: 1px solid #53634d; border-radius: 7px; background: #29372c; color: #d7e4d1; box-shadow: 0 7px 20px #0006; font: 12px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.home-todo-popup { position: absolute; bottom: calc(100% - 2px); left: 36px; z-index: 12; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(100% - 48px); padding: 8px 11px; border: 1px solid #53634d; border-radius: 7px; background: #29372c; color: #d7e4d1; box-shadow: 0 7px 20px #0006; font: 12px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.home-todo-popup:has(.home-todo-action) { padding: 2px 4px 2px 11px; }
+.home-todo-popup > span { min-width: 0; overflow-wrap: anywhere; }
+.home-todo-popup .home-todo-action { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 6px; background: #344b35; color: #c5edaa; box-shadow: none; }
+.home-todo-action svg { width: 18px; height: 18px; }
+.home-todo-popup .home-todo-action:hover { background: #405944; }
+.home-todo-popup .home-todo-action:focus-visible { outline: 2px solid #b0dd97; outline-offset: -2px; }
 
 body.dashboard-page {
     display: block;
