@@ -3,16 +3,8 @@ import { getAdminClient, verifyGymPactSession } from "../_shared/gympact-session
 import { getCorsHeaders } from "../_shared/exercise-tracking.ts";
 import { getDataEnvironment } from "../_shared/data-environment.ts";
 import { getActivePactForAthlete, ensureStepTrackerForPact, getStepTracker } from "../_shared/step-tracking.ts";
-import { addUtcDays, getLocalMidnightUtc, getPactWindow, getStepTotalSummary } from "../_shared/pact-requirements.ts";
+import { getPactLocalDate, getPactStepDates, getStepTotalSummary } from "../_shared/pact-requirements.ts";
 import { finalizeDueActivePacts } from "../_shared/pact-finalization.ts";
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function dateIsEligible(pact: { start_date: string; end_date: string; active_at: string | null }, localDate: string) {
-  if (!DATE.test(localDate) || localDate < pact.start_date || localDate > pact.end_date) return false;
-  const { start, endExclusive } = getPactWindow(pact);
-  return getLocalMidnightUtc(localDate) >= new Date(start) && getLocalMidnightUtc(addUtcDays(localDate, 1)) <= endExclusive;
-}
 
 serve(async request => {
   const corsHeaders = getCorsHeaders(request);
@@ -31,7 +23,7 @@ serve(async request => {
     const pact = await getActivePactForAthlete(admin, body.userId, environment);
     const tracker = pact ? await ensureStepTrackerForPact(admin, pact.id, body.userId) : null;
     if (!pact || !tracker) return Response.json({ error: "Steps tracking requires an active weekly pact with a Steps requirement." }, { status: 409, headers: corsHeaders });
-    if (!dateIsEligible(pact, localDate)) return Response.json({ error: "Choose a full local day within this pact." }, { status: 400, headers: corsHeaders });
+    if (localDate > getPactLocalDate(new Date()) || !getPactStepDates(pact).eligible.includes(localDate)) return Response.json({ error: "Choose today or an earlier eligible day in this pact week." }, { status: 400, headers: corsHeaders });
     const summary = await getStepTotalSummary(admin, pact, body.userId);
     const existingTotal = summary.explicitByDate.get(localDate);
     const legacyTotal = summary.legacyByDate.get(localDate) ?? 0;

@@ -1753,7 +1753,7 @@ function createPactStepsStrip(participant, requirement, challenge, { placement =
     data.days.forEach(day => {
         const button = document.createElement("button"); const weekday = document.createElement("span"); const ring = document.createElement("span"); const date = document.createElement("b"); const total = document.createElement("small");
         const own = participant.userId === sessionStorage.getItem("gymPactSelectedAthleteId");
-        button.type = "button"; button.className = "pact-steps-day"; button.disabled = Boolean(day.isFuture);
+        button.type = "button"; button.className = "pact-steps-day"; button.disabled = Boolean(day.isFuture) || day.isEligible === false;
         if (day.isToday) button.setAttribute("aria-current", "date");
         weekday.textContent = new Date(`${day.localDate}T12:00:00`).toLocaleDateString(undefined, { weekday: "narrow" });
         date.textContent = new Date(`${day.localDate}T12:00:00`).getDate();
@@ -1763,10 +1763,10 @@ function createPactStepsStrip(participant, requirement, challenge, { placement =
         if (placement === "week") { const amountInside = document.createElement("b"); amountInside.textContent = formattedTotal; ring.appendChild(amountInside); }
         else ring.appendChild(date);
         total.textContent = day.total === null ? "—" : amount >= 1000 ? `${(amount / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })}k` : amount.toLocaleString();
-        button.setAttribute("aria-label", `${day.localDate}: ${day.total === null ? "no entry" : `${amount.toLocaleString()} steps`}${day.isToday ? ", today" : ""}`);
+        button.setAttribute("aria-label", `${day.localDate}: ${day.isEligible === false ? "before pact activation" : day.total === null ? "no entry" : `${amount.toLocaleString()} steps`}${day.isToday ? ", today" : ""}`);
         button.append(weekday, ring);
         if (placement !== "week") button.appendChild(total);
-        if (!day.isFuture) button.addEventListener("click", () => own ? openDailyStepsForDate(day.localDate) : showPartnerStepsReadOnly(participant.displayName, day));
+        if (!button.disabled) button.addEventListener("click", () => own ? openDailyStepsForDate(day.localDate) : showPartnerStepsReadOnly(participant.displayName, day));
         shell.appendChild(button);
     });
     if (placement !== "week" && Number(data.total) >= target) {
@@ -5163,10 +5163,11 @@ function openExerciseSetModal(exerciseName) {
     exerciseSetReps.value = "";
     const loadVersion = ++dailyStepsLoadVersion;
     if (isDailySteps) {
-        const now = new Date();
-        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        const today = getCalendarDayInGymPactTimeZone();
         const stepPact = currentChallenge?.requirements?.some(requirement => requirement.type === "steps") ? currentChallenge : activeStepPact;
-        dailyDate.min = stepPact?.startDate || "";
+        const weekStart = stepPact?.endDate ? addProgressDays(stepPact.startDate, stepPact.endDate)[0] : stepPact?.startDate;
+        const activationDay = stepPact?.activeAt ? getCalendarDayInGymPactTimeZone(stepPact.activeAt) : "";
+        dailyDate.min = activationDay > (weekStart || "") ? activationDay : weekStart || "";
         dailyDate.max = stepPact?.endDate && stepPact.endDate < today ? stepPact.endDate : today;
         dailyDate.value = dailyDate.max || today;
         exerciseSetReps.dataset.userEdited = "false";

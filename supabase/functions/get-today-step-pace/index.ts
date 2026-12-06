@@ -2,23 +2,8 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { getAdminClient, verifyGymPactSession } from "../_shared/gympact-session.ts";
 import { getDataEnvironment } from "../_shared/data-environment.ts";
 import { getCorsHeaders } from "../_shared/exercise-tracking.ts";
-import { addUtcDays, getLocalMidnightUtc, getPactRequirements, getPactWindow, getStepTotalSummary } from "../_shared/pact-requirements.ts";
+import { getPactLocalDate, getPactRequirements, getPactStepDates, getStepTotalSummary } from "../_shared/pact-requirements.ts";
 import { getActivePactForAthlete } from "../_shared/step-tracking.ts";
-
-function localDay() {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
-function eligibleDates(pact: { start_date: string; end_date: string; active_at: string | null }) {
-  const { start, endExclusive } = getPactWindow(pact);
-  const dates: string[] = [];
-  for (let date = pact.start_date; date <= pact.end_date; date = addUtcDays(date, 1)) {
-    if (getLocalMidnightUtc(date) >= new Date(start) && getLocalMidnightUtc(addUtcDays(date, 1)) <= endExclusive) dates.push(date);
-  }
-  return dates;
-}
 
 serve(async request => {
   const headers = getCorsHeaders(request);
@@ -37,8 +22,8 @@ serve(async request => {
     if (!pact) return Response.json({ pacing: null }, { headers });
     const requirement = (await getPactRequirements(admin, pact.id)).find(item => item.type === "steps");
     if (!requirement) return Response.json({ pacing: null }, { headers });
-    const dates = eligibleDates(pact);
-    const today = localDay();
+    const { eligible: dates } = getPactStepDates(pact);
+    const today = getPactLocalDate(new Date());
     const index = dates.indexOf(today);
     if (index < 0) return Response.json({ pacing: null }, { headers });
     const summary = await getStepTotalSummary(admin, pact, athleteId);

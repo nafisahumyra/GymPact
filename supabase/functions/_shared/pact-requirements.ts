@@ -19,9 +19,11 @@ type PactWindow = { start_date: string; end_date: string; active_at: string | nu
 const PACT_TIME_ZONE = "America/New_York";
 
 export function getPactLocalDate(instant: string | Date) {
-  return new Intl.DateTimeFormat("en-CA", {
+  const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: PACT_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date(instant));
+  }).formatToParts(new Date(instant));
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 export function addUtcDays(date: string, days: number) {
@@ -55,6 +57,17 @@ export function getPactWindow(pact: PactWindow) {
     start: activeAt && activeAt > start ? activeAt.toISOString() : start.toISOString(),
     endExclusive,
   };
+}
+
+// Match the Workouts strip: seven calendar dates ending on the inclusive
+// deadline, or fewer for a shorter pact. Pre-activation dates are display-only.
+export function getPactStepDates(pact: PactWindow) {
+  const sevenDayStart = addUtcDays(pact.end_date, -6);
+  const first = pact.start_date > sevenDayStart ? pact.start_date : sevenDayStart;
+  const days: string[] = [];
+  for (let date = first; date <= pact.end_date; date = addUtcDays(date, 1)) days.push(date);
+  const activeDay = pact.active_at ? getPactLocalDate(pact.active_at) : pact.start_date;
+  return { days, eligible: days.filter(date => date >= activeDay) };
 }
 
 function stepTotal(measurements: unknown) {
@@ -92,11 +105,12 @@ export async function getStepTotalSummary(
   });
   (logs ?? []).forEach(log => addLegacy(getPactLocalDate(log.logged_at), Number(log.steps) || 0));
 
-  // A pact created or accepted partway through a local day begins on the next
-  // full local day. This is the same seven-day boundary used by the Week tab.
+  // Preserve already-counted daily records and also count the submitted daily
+  // total for a displayed activation day, even when activation was midday.
+  const eligible = new Set(getPactStepDates(pact).eligible);
   const explicitByDate = new Map<string, number>();
   (daily ?? []).forEach(record => {
-    if (getLocalMidnightUtc(record.local_date) >= new Date(start)) {
+    if (eligible.has(record.local_date) || getLocalMidnightUtc(record.local_date) >= new Date(start)) {
       explicitByDate.set(record.local_date, Number(record.steps) || 0);
     }
   });

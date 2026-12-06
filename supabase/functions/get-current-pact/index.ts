@@ -2,9 +2,8 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { getAdminClient, verifyGymPactSession } from "../_shared/gympact-session.ts";
 import { finalizeDueActivePacts } from "../_shared/pact-finalization.ts";
 import {
-  addUtcDays,
   getPactWindow,
-  getLocalMidnightUtc,
+  getPactStepDates,
   getPactRequirementProgress,
   getPactRequirements,
 } from "../_shared/pact-requirements.ts";
@@ -183,10 +182,7 @@ async function mapPact(
   const viewerProgress = requirementProgress.find(participant => participant.userId === viewerId);
   let todayStepPacing: { localDate: string; total: number | null; suggestedSteps: number; target: number; weeklyTotal: number } | null = null;
   if (stepsRequirement && viewerProgress?.stepSummary && viewerId) {
-    const eligibleDates: string[] = [];
-    for (let date = String(pact.start_date); date <= String(pact.end_date); date = addUtcDays(date, 1)) {
-      if (getLocalMidnightUtc(date) >= new Date(pactWindow.start) && getLocalMidnightUtc(addUtcDays(date, 1)) <= pactWindow.endExclusive) eligibleDates.push(date);
-    }
+    const { eligible: eligibleDates } = getPactStepDates(pact);
     // Use the same fixed-format New York date as the rest of this endpoint.
     // Intl's direct string format is locale/runtime-dependent and did not
     // always match the ISO pact-date keys.
