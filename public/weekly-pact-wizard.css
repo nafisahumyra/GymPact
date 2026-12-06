@@ -67,6 +67,7 @@ html:has(.gp-custom-goal-dialog[open]){overflow:hidden;overscroll-behavior:none}
 @media(prefers-reduced-motion:reduce){.gp-weekly-wizard .gp-custom-goal-dialog{transition:none}}
 .gp-weekly-wizard .gp-custom-frequency{width:100%;margin:0;padding:20px;font:400 14px Inter,sans-serif}
 .gp-weekly-wizard .gp-custom-frequency h2{font-size:25px;line-height:normal;letter-spacing:-.5px;font-weight:600;margin:0 0 23px}
+.gp-weekly-wizard .gp-custom-frequency h2:focus{outline:none}
 .gp-weekly-wizard .gp-custom-frequency label{display:block;color:#acbf9f;font-size:12px;margin:0 0 8px;font-weight:400}
 .gp-weekly-wizard .gp-custom-frequency input{min-width:0;width:100%;margin:0;background:#0e2014;border:1px solid #4b663f;color:#edf3e7;border-radius:10px;padding:12px;font:400 16px Inter,sans-serif}
 .gp-weekly-wizard .gp-custom-frequency-handle{display:grid;place-items:center;width:64px;height:20px;margin:-8px auto 12px;padding:0;border:0;background:transparent;touch-action:none;cursor:grab}

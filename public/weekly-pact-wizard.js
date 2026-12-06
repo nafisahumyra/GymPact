@@ -17,8 +17,8 @@ function open(options){
  overlay.innerHTML=`<article class="gp-weekly-wizard" role="dialog" aria-modal="true"><header><span>New weekly pact</span><span data-count></span></header><div class="gp-weekly-wizard__segments"><i></i><i></i><i></i></div><form data-weekly-flow novalidate><section data-step="0"><h2>Plan your week</h2><div class="gp-weekly-wizard__context"><button class="gp-weekly-wizard__date" type="button" data-date>${calendar}<span data-range></span>${pencil}</button><span class="gp-weekly-wizard__partner"><b data-avatar></b><span data-partner></span></span></div><div class="gp-weekly-wizard__date-fields" data-date-fields hidden><label>Starts<input type="date" data-field="start"></label><label>Ends<input type="date" data-field="end" readonly></label><button type="button" data-date-done>Done</button></div><div class="gp-weekly-wizard__section-head"><h3>Your requirements</h3><span data-requirement-count></span></div><div data-requirements></div><div class="gp-weekly-wizard__add-row"><button type="button" class="gp-weekly-wizard__add" data-add aria-expanded="false">+ Add requirement</button><button type="button" data-recent-toggle hidden aria-label="Recently used custom requirements">⌄</button></div><div class="gp-weekly-wizard__picker" data-picker hidden></div><div data-recent hidden></div></section><section data-step="1" hidden><p class="gp-weekly-wizard__eyebrow">THE WAGER</p><h2>Make it worth<br>showing up for.</h2><button type="button" class="gp-weekly-wizard__choice" data-wager="punishment">${flag}<span><strong>Consequence</strong><small>A challenge if the pact isn’t met.</small></span><i></i></button><button type="button" class="gp-weekly-wizard__choice" data-wager="reward">${gift}<span><strong>Reward</strong><small>Something to look forward to.</small></span><i></i></button><label data-wager-label>Consequence<textarea data-field="wager" rows="3" placeholder="Embarrassing Challenge"></textarea></label></section><section data-step="2" hidden><p class="gp-weekly-wizard__eyebrow">REVIEW &amp; SEND</p><h2>Your week.<br>Your commitment.</h2><div class="gp-weekly-wizard__review"><button type="button" data-edit="0">Edit</button><span data-review-dates></span><h3 data-review-partner></h3><div data-review-goals></div></div><div class="gp-weekly-wizard__review gp-weekly-wizard__review-wager"><button type="button" data-edit="1">Edit</button><span data-review-wager-type></span><p data-review-wager></p></div><label class="gp-weekly-wizard__initials-row"><span>Your initials</span><input class="gp-weekly-wizard__initials" data-field="initials" maxlength="6" autocapitalize="characters"></label><p class="gp-weekly-wizard__fine">By initialing, you agree to this pact and its wager. Your partner reviews and accepts before it becomes active.</p></section><p class="gp-weekly-wizard__error" role="alert" hidden></p><footer><button type="button" data-back>Cancel</button><button type="submit" data-next>Continue${arrow}</button></footer></form><div class="gp-weekly-wizard__undo" data-undo role="status" hidden><span data-undo-text></span><button type="button" data-undo-button>Undo</button></div>
  <dialog class="gp-custom-goal-dialog" aria-labelledby="gp-custom-goal-heading">
  <form class="gp-custom-frequency" data-custom-form novalidate>
-  <button class="gp-custom-frequency-handle" type="button" data-custom-handle aria-label="Dismiss custom goal" autofocus></button>
-  <h2 id="gp-custom-goal-heading">Custom Goal</h2>
+  <div class="gp-custom-frequency-handle" data-custom-handle aria-hidden="true"></div>
+  <h2 id="gp-custom-goal-heading" tabindex="-1" autofocus>Custom Goal</h2>
   <label for="gp-custom-name">Name</label>
   <input id="gp-custom-name" data-custom-name maxlength="48" placeholder="e.g. Stretching">
   <p class="gp-custom-frequency-question">Is this a daily goal or something you’ll work on throughout the week?</p>
@@ -42,7 +42,7 @@ function open(options){
  const today=window.GymPactCustomGoalTotal.localDate;
  const eligibleDuration=()=>window.GymPactCustomGoalTotal.eligibleDays(field("start").value,field("end").value,today()).length;
  const definition=r=>window.GymPactCustomGoalTotal.description(r);
- const customDialog=q(".gp-custom-goal-dialog"),handle=q("[data-custom-handle]"),viewport=window.visualViewport;
+ const customDialog=q(".gp-custom-goal-dialog"),customHeading=q("#gp-custom-goal-heading"),handle=q("[data-custom-handle]"),viewport=window.visualViewport;
  let requirementsScroll=0,customTrigger=null,drag=null,ignoreHandleClick=false,backdropPress=false;
  const customShape=r=>({id:r?.id,progressKey:r?.progressKey,type:"custom",targetAmount:r?.targetAmount??"",customName:r?.customName??"",unit:r?.unit??"",trackingMethod:r?.trackingMethod??null,dailyAmount:r?.dailyAmount??null,dailyUnit:r?.dailyUnit??null,showDailyPace:r?.showDailyPace===true});
  const customMeasures={daily:{},weekly:{}};
@@ -93,6 +93,7 @@ function open(options){
   overlay.classList.add("has-custom-dialog");
   syncCustomViewport();
   customDialog.showModal();
+  customHeading.focus({preventScroll:true});
   customDialog.scrollTop=0;
   viewport?.addEventListener("resize",syncCustomViewport);
   viewport?.addEventListener("scroll",syncCustomViewport);
@@ -124,7 +125,8 @@ function open(options){
   if(e.key!=="Tab")return;
   const controls=[...customDialog.querySelectorAll("input:not(:disabled),button:not(:disabled)")].filter(control=>control.getClientRects().length);
   const first=controls[0],last=controls.at(-1);
-  if(e.shiftKey&&document.activeElement===first||!e.shiftKey&&document.activeElement===last){
+  const focused=document.activeElement;
+  if(e.shiftKey&&(focused===first||focused===customHeading)||!e.shiftKey&&focused===last){
    e.preventDefault();(e.shiftKey?last:first).focus();
   }
  });
