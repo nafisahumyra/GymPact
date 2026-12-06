@@ -102,7 +102,9 @@ html:has(.gp-custom-goal-dialog[open]){overflow:hidden;overscroll-behavior:none}
 .gp-weekly-wizard__review h3{margin:8px 0 12px;font-size:18px}
 .gp-weekly-wizard__review p{padding:7px 0;border-top:1px solid #3e5140}
 .gp-weekly-wizard__review-wager span{color:#b7cfa8;font-size:12px}
-.gp-weekly-wizard__initials{width:108px;padding:11px;text-align:center;text-transform:uppercase;letter-spacing:1px}
+.gp-weekly-wizard .gp-weekly-wizard__initials-row{display:flex;width:100%;gap:16px;align-items:center;justify-content:space-between}
+.gp-weekly-wizard .gp-weekly-wizard__initials{flex:0 1 88px;min-width:0;width:88px;height:34px;margin:0;padding:0 11px;border:1px solid #4a6042;border-radius:9px;background:#142419;color:#e7efdf;text-align:left;text-transform:uppercase;font:400 14px Inter,sans-serif}
+.gp-weekly-wizard__initials::placeholder{color:#879186;opacity:1;font-weight:400;text-transform:none}
 .gp-weekly-wizard__fine{margin-top:11px;color:#a7baa6;font-size:12px}
 .gp-weekly-wizard__error{min-height:1.5em;margin:16px 0 0;color:#ffc0a2;font-size:13px}
 .gp-weekly-wizard footer{gap:12px;margin-top:28px}
