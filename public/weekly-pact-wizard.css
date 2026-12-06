@@ -18,8 +18,10 @@
 .gp-weekly-wizard__partner{display:flex;align-items:center;gap:7px}
 .gp-weekly-wizard__partner b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#b0cee1;color:#203727;font-size:12px}
 .gp-weekly-wizard__date-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:12px;margin:-15px 0 24px;padding:14px;border-radius:12px;background:#203325}
-.gp-weekly-wizard .gp-weekly-wizard__date-fields label{min-width:0;margin:0;font-size:11px;color:#abc09f}
-.gp-weekly-wizard__date-fields input{display:block;-webkit-appearance:none;appearance:none;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:38px;margin:7px 0 0;padding:8px;border:1px solid #435a3b;border-radius:7px;background:#14251a;color:#e7efdf;font-size:12px;color-scheme:dark;text-align:center}
+.gp-weekly-wizard .gp-weekly-wizard__date-fields label,.gp-weekly-wizard__date-result{min-width:0;margin:0;font-size:11px;color:#abc09f;font-weight:500}
+.gp-weekly-wizard__date-fields input,.gp-weekly-wizard__date-fields time{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:38px;margin:7px 0 0;padding:8px;border:1px solid #435a3b;border-radius:7px;background:#14251a;color:#e7efdf;font-size:12px;text-align:center}
+.gp-weekly-wizard__date-fields input{-webkit-appearance:none;appearance:none;color-scheme:dark}
+.gp-weekly-wizard__date-fields time{display:grid;place-items:center;color:#abc09f}
 .gp-weekly-wizard__date-fields input::-webkit-date-and-time-value{min-width:0;margin:0;text-align:center}
 .gp-weekly-wizard__date-fields button{grid-column:1/-1;justify-self:end;padding:4px;border:0;background:transparent;color:#b8dda2;font-size:12px}
 .gp-weekly-wizard__section-head{margin-bottom:14px}
