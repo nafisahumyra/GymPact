@@ -258,7 +258,7 @@ renderProgress = function () {
   const selector = document.createElement("div"); selector.className = "preview-progress-requirements"; selector.setAttribute("role", "tablist"); selected.requirements.forEach(item => { const key = item.progressKey || item.type; const button = document.createElement("button"); button.type = "button"; button.textContent = requirementName(item); button.classList.toggle("is-active", key === devProgressRequirementType); button.setAttribute("role", "tab"); button.setAttribute("aria-selected", String(key === devProgressRequirementType)); button.addEventListener("click", () => { devProgressRequirementType = key; renderProgress(); }); selector.append(button); });
   const summary = document.createElement("p"); summary.className = "preview-progress-summary"; summary.textContent = `${requirementName(requirement)} · ${Number(requirement.completed || 0).toLocaleString()} / ${Number(requirement.targetAmount || 0).toLocaleString()}${requirement.unit ? ` ${requirement.unit}` : ""}`;
   container.append(switcher, strip, selector, summary);
-  if (requirement?.type === "custom" && own) { const log = document.createElement("button"); log.type = "button"; log.className = "preview-inline-action"; log.textContent = `Log ${requirementName(requirement)}`; log.addEventListener("click", () => openDevCustomRequirement(requirement)); container.appendChild(log); }
+  if (requirement?.type === "custom" && own) { const update = document.createElement("button"); update.type = "button"; update.className = "preview-inline-action"; update.textContent = "Update progress"; update.addEventListener("click", () => openDevCustomGoalTotal(requirement)); container.appendChild(update); }
 };
 function openDevStepDay(localDate) {
   const pact = state.pact; const today = gymPactDay(new Date()); const max = pact?.endDate && pact.endDate < today ? pact.endDate : today; const date = localDate || max;
@@ -271,35 +271,15 @@ function openDevStepDay(localDate) {
   form.elements.date.addEventListener("change", load); load();
   form.addEventListener("submit", async event => { event.preventDefault(); const steps = Number(form.elements.steps.value); if (!Number.isInteger(steps) || steps < 0) { error.textContent = "Enter a whole-number daily total of zero or more."; return; } const result = await GymPactSupabase.getClient().functions.invoke("daily-steps", { body: { action: "save", sessionToken: token, userId: athleteId, localDate: form.elements.date.value, steps, dataEnvironment, confirmReplaceLegacy: form.dataset.confirmLegacy === "true" } }); if (result.data?.requiresConfirmation) { form.dataset.confirmLegacy = "true"; error.textContent = `${result.data.error} Save again to confirm.`; return; } if (result.error || result.data?.error) { error.textContent = result.data?.error || "Couldn’t save daily steps."; return; } closeActionDialog(); await loadPreview(); showTab("progress"); });
 }
-function openDevCustomRequirement(requirement) {
-  const pact = state.pact; if (!pact || !requirement?.id) return;
-  const today = gymPactDay(new Date()); const max = pact.endDate < today ? pact.endDate : today;
-  openDialog(`<section class="preview-modal"><div class="preview-modal-head"><h3>${escapeHtml(requirementName(requirement))}</h3><button type="button" data-close-dialog>Close</button></div><form id="preview-custom-requirement-form"><label>Date<input required name="date" min="${escapeHtml(pact.startDate)}" max="${escapeHtml(max)}" value="${escapeHtml(max)}" type="date"></label><label>Amount (${escapeHtml(requirement.unit || "")})<input required name="amount" inputmode="decimal" min="0.01" step="any" type="number"></label><p class="preview-form-error" aria-live="polite"></p><div class="preview-modal-actions"><button type="button" data-close-dialog>Cancel</button><button type="submit">Add amount</button><button type="submit" data-replace-custom>Replace day total</button></div></form><section class="preview-custom-history"><h4>Entries</h4><div>Loading…</div></section></section>`);
-  const form = $("#preview-custom-requirement-form"); const error = form.querySelector(".preview-form-error"); const list = document.querySelector(".preview-custom-history > div");
-  const call = async payload => { const result = await GymPactSupabase.getClient().functions.invoke("weekly-custom-entries", { body: { sessionToken: token, userId: athleteId, pactId: pact.id, requirementId: requirement.id, dataEnvironment, ...payload } }); if (result.error || result.data?.error) {
-    const details = await result.error?.context?.json?.().catch(() => null);
-    throw new Error(details?.error || result.data?.error || "Couldn’t update that custom goal.");
-  } return result.data; };
-  let entries = [];
-  const renderEntries = items => { entries = items; list.innerHTML = entries.length ? entries.map(entry => `<p>${escapeHtml(entry.local_date)} · ${Number(entry.amount).toLocaleString()} ${escapeHtml(requirement.unit || "")}${entry.note ? ` — ${escapeHtml(entry.note)}` : ""} <button type="button" data-delete-custom="${escapeHtml(entry.id)}">Delete</button></p>`).join("") : "<p>No entries yet.</p>"; list.querySelectorAll("[data-delete-custom]").forEach(button => button.addEventListener("click", async () => { try { const data = await call({ action: "delete", entryId: button.dataset.deleteCustom }); renderEntries(data.entries || []); await loadPreview(); } catch (saveError) { error.textContent = saveError?.message || "Couldn’t delete entry."; } })); };
-  call({ action: "list" }).then(data => renderEntries(data.entries || [])).catch(saveError => { list.textContent = "Couldn’t load entries."; error.textContent = saveError?.message || ""; });
-  const save = async action => {
-    const buttons = [...form.querySelectorAll('button[type="submit"]')];
-    if (buttons.some(button => button.disabled)) return;
-    const date = form.elements.date.value;
-    if (action === "replace-day" && entries.some(entry => entry.local_date === date) &&
-        !window.confirm("Replace all of your entries for this goal on the selected date?")) return;
-    buttons.forEach(button => { button.disabled = true; });
-    error.textContent = "";
-    try {
-      const data = await call({ action, localDate: date, amount: form.elements.amount.value });
-      form.elements.amount.value = "";
-      renderEntries(data.entries || []);
-      try { await loadPreview(); } catch { error.textContent = "Entry saved, but pact progress couldn’t refresh yet."; }
-    } catch (saveError) { error.textContent = saveError.message || "Couldn’t save entry."; }
-    finally { buttons.forEach(button => { button.disabled = false; }); }
-  };
-  form.addEventListener("submit", event => { event.preventDefault(); save(event.submitter?.hasAttribute("data-replace-custom") ? "replace-day" : "add"); });
+function openDevCustomGoalTotal(requirement) {
+  const pact = state.pact;
+  if (!requirement?.id || pact?.status !== "active") return;
+  window.GymPactCustomGoalTotal.open(requirement, {
+    save: total => window.GymPactCustomGoalTotal.save(GymPactSupabase.getClient(), {
+      sessionToken: token, userId: athleteId, pactId: pact.id, requirementId: requirement.id, dataEnvironment, total
+    }),
+    refresh: loadPreview
+  });
 }
 function openDevPartnerStepReadOnly(name, day) { openDialog(`<section class="preview-modal"><div class="preview-modal-head"><h3>${escapeHtml(name)}’s steps</h3><button type="button" data-close-dialog>Close</button></div><p>${escapeHtml(formatDate(day.localDate))}</p><p><strong>${day.total === null ? "No total recorded" : `${Number(day.total).toLocaleString()} steps`}</strong></p><p>Suggested pace: ${Number(day.suggestedSteps || 0).toLocaleString()} steps</p></section>`); }
 const loadPreviewBase = loadPreview;

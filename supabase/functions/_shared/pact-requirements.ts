@@ -221,17 +221,16 @@ export async function getPactRequirementProgress(
   const customRequirements = requirements.filter(requirement => requirement.type === "custom");
   const customTotals = new Map<string, number>();
   if (customRequirements.length) {
-    const { data: entries, error: entriesError } = await admin
-      .from("weekly_requirement_entries")
+    const { data: rows, error: customError } = await admin
+      .from("weekly_custom_goal_progress")
       .select("requirement_id, user_id, amount")
       .eq("pact_id", pact.id)
       .eq("data_environment", pact.data_environment ?? "production")
       .in("requirement_id", customRequirements.map(requirement => requirement.id))
       .in("user_id", participants.map(participant => participant.userId));
-    if (entriesError) throw entriesError;
-    (entries ?? []).forEach(entry => {
-      const key = `${entry.user_id}:${entry.requirement_id}`;
-      customTotals.set(key, (customTotals.get(key) ?? 0) + (Number(entry.amount) || 0));
+    if (customError) throw customError;
+    (rows ?? []).forEach(row => {
+      customTotals.set(`${row.user_id}:${row.requirement_id}`, Number(row.amount) || 0);
     });
   }
 
