@@ -106,15 +106,23 @@ serve(async (request) => {
         return jsonResponse({ error: "Weekly Pacts must start on a valid day and run for exactly seven days." }, 400, corsHeaders);
       }
     }
-    const explicitCustom = requirements.filter(requirement => requirement.type === "custom" && requirement.trackingMethod != null);
+    const invalidPace = requirements.some(requirement => requirement.showDailyPace != null &&
+      (typeof requirement.showDailyPace !== "boolean" ||
+        requirement.showDailyPace && (requirement.type !== "custom" || requirement.trackingMethod !== "weekly" || timeframe !== "week")));
+    if (invalidPace) return jsonResponse({ error: "Daily pace is available for throughout-the-week goals only." }, 400, corsHeaders);
+    const explicitCustom = requirements.filter(requirement => requirement.type === "custom" &&
+      (requirement.trackingMethod != null || requirement.dailyAmount != null || requirement.dailyUnit != null));
     if (explicitCustom.length) {
       if (timeframe !== "week") return jsonResponse({ error: "Custom tracking methods are available for weekly Pacts." }, 400, corsHeaders);
       const { eligible } = getPactStepDates({ start_date: startDate, end_date: endDate, active_at: new Date().toISOString() });
       for (const requirement of explicitCustom) {
+        const hasDailyDefinition = requirement.dailyAmount != null || requirement.dailyUnit != null;
+        const validDailyDefinition = !hasDailyDefinition ||
+          (typeof requirement.dailyAmount === "number" && Number.isFinite(requirement.dailyAmount) && requirement.dailyAmount > 0 &&
+            typeof requirement.dailyUnit === "string" && requirement.dailyUnit.trim().length > 0 && requirement.dailyUnit.trim().length <= 24);
         if (!["daily", "weekly"].includes(requirement.trackingMethod) ||
-          (requirement.trackingMethod === "weekly" && (requirement.dailyAmount != null || requirement.dailyUnit != null)) ||
-          (requirement.trackingMethod === "daily" && (requirement.unit !== "days" || !Number.isFinite(Number(requirement.dailyAmount)) || Number(requirement.dailyAmount) <= 0 ||
-            typeof requirement.dailyUnit !== "string" || !requirement.dailyUnit.trim() || requirement.dailyUnit.trim().length > 24))) {
+          (requirement.trackingMethod === "weekly" && hasDailyDefinition) ||
+          (requirement.trackingMethod === "daily" && (requirement.unit !== "days" || !validDailyDefinition))) {
           return jsonResponse({ error: "Enter a valid custom tracking definition." }, 400, corsHeaders);
         }
         if (requirement.trackingMethod === "daily" && (!Number.isInteger(Number(requirement.targetAmount)) || Number(requirement.targetAmount) > eligible.length)) {

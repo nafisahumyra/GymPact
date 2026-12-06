@@ -14,6 +14,7 @@ export type PactRequirement = {
   trackingMethod: "daily" | "weekly" | null;
   dailyAmount: number | null;
   dailyUnit: string | null;
+  showDailyPace: boolean;
 };
 
 type Participant = { userId: string; displayName: string };
@@ -140,7 +141,7 @@ function repetitionTotal(measurements: unknown) {
 export async function getPactRequirements(admin: AdminClient, pactId: string): Promise<PactRequirement[]> {
   const { data, error } = await admin
     .from("pact_requirements")
-    .select("id, requirement_type, target_amount, position, progress_key, custom_name, unit, custom_tracking_method, daily_amount, daily_unit")
+    .select("id, requirement_type, target_amount, position, progress_key, custom_name, unit, custom_tracking_method, daily_amount, daily_unit, show_daily_pace")
     .eq("pact_id", pactId)
     .order("position");
   if (error) throw error;
@@ -155,6 +156,7 @@ export async function getPactRequirements(admin: AdminClient, pactId: string): P
     trackingMethod: item.custom_tracking_method ?? null,
     dailyAmount: item.daily_amount == null ? null : Number(item.daily_amount),
     dailyUnit: item.daily_unit ?? null,
+    showDailyPace: item.show_daily_pace === true,
   }));
 }
 

@@ -6,7 +6,7 @@ const addDays=(d,n)=>{const x=new Date(`${d}T12:00:00Z`);x.setUTCDate(x.getUTCDa
 
 function open(options){
  const renewal=options.mode==="renewal",initial=options.initialRequirements||[],previous=options.previousRequirements||[],workouts=initial.find(r=>r.type==="workouts"),steps=initial.find(r=>r.type==="steps");
- const state={step:0,busy:false,dateOpen:false,pickerOpen:false,recentOpen:false,customOpen:false,customMode:"weekly",presetOpen:false,openSwipe:null,undo:null,undoTimer:null,wagerType:"punishment",wagers:{punishment:"",reward:""},requirements:[{type:"workouts",targetAmount:workouts?.targetAmount??""},...(steps?[{type:"steps",targetAmount:steps.targetAmount}]:renewal?[]:[{type:"steps",targetAmount:50000}]),...initial.filter(r=>!["workouts","steps"].includes(r.type)).map(r=>({...r}))]};
+ const state={step:0,busy:false,dateOpen:false,pickerOpen:false,recentOpen:false,customOpen:false,customMode:"daily",presetOpen:false,openSwipe:null,undo:null,undoTimer:null,wagerType:"punishment",wagers:{punishment:"",reward:""},requirements:[{type:"workouts",targetAmount:workouts?.targetAmount??""},...(steps?[{type:"steps",targetAmount:steps.targetAmount}]:renewal?[]:[{type:"steps",targetAmount:50000}]),...initial.filter(r=>!["workouts","steps"].includes(r.type)).map(r=>({...r}))]};
  const overlay=document.createElement("div");overlay.className="gp-weekly-wizard-overlay";
  overlay.innerHTML=`<article class="gp-weekly-wizard" role="dialog" aria-modal="true"><header><span>New weekly pact</span><span data-count></span></header><div class="gp-weekly-wizard__segments"><i></i><i></i><i></i></div><form data-weekly-flow novalidate><section data-step="0"><h2>Plan your week</h2><div class="gp-weekly-wizard__context"><button class="gp-weekly-wizard__date" type="button" data-date>${calendar}<span data-range></span>${pencil}</button><span class="gp-weekly-wizard__partner"><b data-avatar></b><span data-partner></span></span></div><div class="gp-weekly-wizard__date-fields" data-date-fields hidden><label>Starts<input type="date" data-field="start"></label><label>Ends<input type="date" data-field="end" readonly></label><button type="button" data-date-done>Done</button></div><div class="gp-weekly-wizard__section-head"><h3>Your requirements</h3><span data-requirement-count></span></div><div data-requirements></div><div class="gp-weekly-wizard__add-row"><button type="button" class="gp-weekly-wizard__add" data-add aria-expanded="false">+ Add requirement</button><button type="button" data-recent-toggle hidden aria-label="Recently used custom requirements">⌄</button></div><div class="gp-weekly-wizard__picker" data-picker hidden></div><div data-recent hidden></div></section><section data-step="1" hidden><p class="gp-weekly-wizard__eyebrow">THE WAGER</p><h2>Make it worth<br>showing up for.</h2><button type="button" class="gp-weekly-wizard__choice" data-wager="punishment">${flag}<span><strong>Consequence</strong><small>A challenge if the pact isn’t met.</small></span><i></i></button><button type="button" class="gp-weekly-wizard__choice" data-wager="reward">${gift}<span><strong>Reward</strong><small>Something to look forward to.</small></span><i></i></button><label data-wager-label>Consequence<textarea data-field="wager" rows="3" placeholder="Embarrassing Challenge"></textarea></label></section><section data-step="2" hidden><p class="gp-weekly-wizard__eyebrow">REVIEW &amp; SEND</p><h2>Your week.<br>Your commitment.</h2><div class="gp-weekly-wizard__review"><button type="button" data-edit="0">Edit</button><span data-review-dates></span><h3 data-review-partner></h3><div data-review-goals></div></div><div class="gp-weekly-wizard__review gp-weekly-wizard__review-wager"><button type="button" data-edit="1">Edit</button><span data-review-wager-type></span><p data-review-wager></p></div><label>Your initials<input class="gp-weekly-wizard__initials" data-field="initials" maxlength="6" placeholder="Initials" autocapitalize="characters"></label><p class="gp-weekly-wizard__fine">By initialing, you agree to this pact and its wager. Your partner reviews and accepts before it becomes active.</p></section><p class="gp-weekly-wizard__error" role="alert" hidden></p><footer><button type="button" data-back>Cancel</button><button type="submit" data-next>Continue${arrow}</button></footer></form><div class="gp-weekly-wizard__undo" data-undo role="status" hidden><span data-undo-text></span><button type="button" data-undo-button>Undo</button></div>
  <dialog class="gp-custom-goal-dialog" aria-labelledby="gp-custom-goal-heading">
@@ -15,13 +15,16 @@ function open(options){
   <h2 id="gp-custom-goal-heading">Custom Goal</h2>
   <label for="gp-custom-name">Name</label>
   <input id="gp-custom-name" data-custom-name maxlength="48" placeholder="e.g. Stretching">
-  <div class="gp-custom-frequency-fields">
-   <div><label for="gp-custom-amount">Target</label><input id="gp-custom-amount" data-custom-amount type="number" min="0" step="any" inputmode="decimal"></div>
+  <p class="gp-custom-frequency-question">Is this a daily goal or something you’ll work on throughout the week?</p>
+  <button class="gp-custom-frequency-option" type="button" data-custom-mode="daily" aria-pressed="true"><i aria-hidden="true"></i><span>Daily goal<small>Check it off once on each day you do it</small></span></button>
+  <button class="gp-custom-frequency-option" type="button" data-custom-mode="weekly" aria-pressed="false"><i aria-hidden="true"></i><span>Throughout the week<small>Add amounts toward a weekly total</small></span></button>
+  <label class="gp-custom-frequency-toggle" data-custom-definition-toggle><input type="checkbox" data-custom-has-amount aria-controls="gp-custom-fields"><span>Add an amount per day <span>(optional)</span></span></label>
+  <div class="gp-custom-frequency-fields" id="gp-custom-fields" hidden>
+   <div><label for="gp-custom-amount" data-custom-amount-label>Daily amount</label><input id="gp-custom-amount" data-custom-amount type="number" min="0" step="any" inputmode="decimal"></div>
    <div><label for="gp-custom-unit">Unit</label><input id="gp-custom-unit" data-custom-unit maxlength="24" placeholder="e.g. minutes"></div>
   </div>
-  <p class="gp-custom-frequency-question">Is this a daily goal or something you’ll work on throughout the week?</p>
-  <button class="gp-custom-frequency-option" type="button" data-custom-mode="daily" aria-pressed="false"><i aria-hidden="true"></i><span><strong>Daily goal</strong><small data-custom-daily-example></small></span></button>
-  <button class="gp-custom-frequency-option" type="button" data-custom-mode="weekly" aria-pressed="true"><i aria-hidden="true"></i><span><strong>Throughout the week</strong><small data-custom-weekly-example></small></span></button>
+  <label class="gp-custom-frequency-toggle" data-custom-pace-toggle hidden><input type="checkbox" data-custom-pace><span>Show a daily pace suggestion</span></label>
+  <p class="gp-custom-frequency-summary" data-custom-summary></p>
   <p data-custom-error role="alert" hidden></p>
   <button class="gp-custom-frequency-add" type="submit" data-custom-add>Add requirement</button>
   <button class="gp-custom-frequency-cancel" type="button" data-custom-cancel>Cancel</button>
@@ -34,18 +37,32 @@ function open(options){
  const definition=r=>window.GymPactCustomGoalTotal.description(r);
  const customDialog=q(".gp-custom-goal-dialog"),handle=q("[data-custom-handle]"),viewport=window.visualViewport;
  let requirementsScroll=0,customTrigger=null,drag=null,ignoreHandleClick=false,backdropPress=false;
- const customShape=r=>({id:r?.id,progressKey:r?.progressKey,type:"custom",targetAmount:r?.targetAmount??"",customName:r?.customName??"",unit:r?.unit??"",trackingMethod:r?.trackingMethod??null,dailyAmount:r?.dailyAmount??null,dailyUnit:r?.dailyUnit??null});
+ const customShape=r=>({id:r?.id,progressKey:r?.progressKey,type:"custom",targetAmount:r?.targetAmount??"",customName:r?.customName??"",unit:r?.unit??"",trackingMethod:r?.trackingMethod??null,dailyAmount:r?.dailyAmount??null,dailyUnit:r?.dailyUnit??null,showDailyPace:r?.showDailyPace===true});
+ const customMeasures={daily:{},weekly:{}};
  function updateFrequencyExamples(){
   const label=q("[data-custom-name]").value.trim()||"Your goal", amount=Number(q("[data-custom-amount]").value), measure=q("[data-custom-unit]").value.trim();
+  const daily=state.customMode==="daily",hasAmount=q("[data-custom-has-amount]").checked,showPace=q("[data-custom-pace]").checked;
   const ready=Number.isFinite(amount)&&amount>0&&measure;
-  const estimate=ready?window.GymPactCustomGoalTotal.dailyEstimate(amount,field("start").value,field("end").value,today()):null;
-  q("[data-custom-daily-example]").textContent=ready?`${label}: ${num(amount)} ${measure} / day`:`${label}: enter a target and unit`;
-  q("[data-custom-weekly-example]").textContent=estimate!==null?`${label}: aim for ≈ ${estimate} ${measure} / day`:ready?`${label}: choose eligible pact dates`:`${label}: enter a target and unit`;
+  q("[data-custom-definition-toggle]").hidden=!daily;
+  q("[data-custom-pace-toggle]").hidden=daily;
+  q("#gp-custom-fields").hidden=daily&&!hasAmount;
+  q("[data-custom-amount-label]").textContent=daily?"Daily amount":"Weekly amount";
+  const summary=q("[data-custom-summary]");
+  if(daily&&!hasAmount)summary.textContent="Choose how many days on the requirements list";
+  else if(!ready)summary.textContent=daily?"Enter a daily amount and unit":"Enter a weekly amount and unit";
+  else if(daily)summary.textContent=`${label}: ${num(amount)} ${measure} / day`;
+  else if(showPace){
+   const estimate=window.GymPactCustomGoalTotal.dailyEstimate(amount,field("start").value,field("end").value,today());
+   summary.textContent=estimate===null?`${label}: choose eligible pact dates`:`${label}: aim for ≈ ${estimate} ${measure} / day`;
+  }else summary.textContent=`${num(amount)} ${measure} over the week`;
   root.querySelectorAll("[data-custom-mode]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.customMode===state.customMode)));
  }
  function resetCustom(){
-  state.customMode="weekly";
+  state.customMode="daily";
+  customMeasures.daily={};customMeasures.weekly={};
   ["name","amount","unit"].forEach(fieldName=>{q(`[data-custom-${fieldName}]`).value="";});
+  q("[data-custom-has-amount]").checked=false;
+  q("[data-custom-pace]").checked=false;
   q("[data-custom-error]").hidden=true;
   updateFrequencyExamples();
  }
@@ -97,7 +114,7 @@ function open(options){
  customDialog.addEventListener("cancel",e=>{e.preventDefault();returnToRequirements()});
  customDialog.addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
-  const controls=[...customDialog.querySelectorAll("input:not(:disabled),button:not(:disabled)")];
+  const controls=[...customDialog.querySelectorAll("input:not(:disabled),button:not(:disabled)")].filter(control=>control.getClientRects().length);
   const first=controls[0],last=controls.at(-1);
   if(e.shiftKey&&document.activeElement===first||!e.shiftKey&&document.activeElement===last){
    e.preventDefault();(e.shiftKey?last:first).focus();
@@ -165,7 +182,7 @@ function open(options){
    const card=document.createElement("section");card.className=`gp-weekly-wizard__requirement${r.type==="workouts"?" gp-weekly-wizard__mandatory-requirement":""}`;if(r.type==="steps")card.dataset.stepsCard="";
    const main=document.createElement("div");main.className="gp-weekly-wizard__requirement-main";
    const copy=document.createElement("div");copy.innerHTML='<div class="gp-weekly-wizard__requirement-name"></div><div class="gp-weekly-wizard__requirement-unit"></div>';copy.children[0].textContent=name(r);copy.children[1].textContent=`${unit(r)} / week`;
-   if(r.trackingMethod==="daily"){const detail=document.createElement("div");detail.className="gp-weekly-wizard__requirement-unit";detail.textContent=definition(r);copy.children[0].after(detail);}
+   const dailyDetail=window.GymPactCustomGoalTotal.dailyDefinition(r);if(dailyDetail){const detail=document.createElement("div");detail.className="gp-weekly-wizard__requirement-unit";detail.textContent=dailyDetail;copy.children[0].after(detail);}
    const column=document.createElement("div");column.className="gp-weekly-wizard__target-column";const weekly=target(r,r===focus);weekly.dataset.target="";column.append(weekly);
    if(r.type==="steps"){const pace=document.createElement("label");pace.className="gp-weekly-wizard__pace";pace.innerHTML='≈ <input data-daily inputmode="numeric" aria-label="Daily step average"><span>/day</span>';const daily=pace.querySelector("input");daily.addEventListener("focus",()=>daily.value=daily.value.replaceAll(",",""));daily.addEventListener("input",()=>{const n=Number(daily.value.replaceAll(",",""));if(Number.isInteger(n)&&n>0){r.targetAmount=n*days(field("start").value,field("end").value);updateSteps();daily.value=String(n)}});daily.addEventListener("blur",updateSteps);column.append(pace)}
    main.append(copy,column);card.append(main);
@@ -182,18 +199,32 @@ function open(options){
  function valid(){syncWager();if(state.step===0&&(!field("start").value||field("end").value!==addDays(field("start").value,7)))return"Choose a valid start date. Your seven-day end date is set automatically.";if(state.step===0&&state.requirements.some(r=>!Number.isFinite(Number(r.targetAmount))||Number(r.targetAmount)<=0||(r.type!=="custom"&&!Number.isInteger(Number(r.targetAmount)))||(r.type==="custom"&&(!r.customName.trim()||!r.unit.trim()))))return"Add a valid target for every requirement. Custom goals also need a name and unit.";if(state.step===0&&state.customOpen)return"Finish or cancel the custom requirement first.";const duration=eligibleDuration();if(state.step===0&&state.requirements.some(r=>r.trackingMethod==="daily"&&(!Number.isInteger(Number(r.targetAmount))||Number(r.targetAmount)>duration)))return `Daily goals need a whole-number target of up to ${duration} eligible days.`;if(state.step===1&&!state.wagers[state.wagerType].trim())return`Describe this week’s ${state.wagerType==="reward"?"reward":"consequence"}.`;if(state.step===2&&!field("initials").value.trim())return"Add your initials to sign.";return""}
  const outside=e=>{if(state.customOpen)return;if(state.presetOpen&&!e.target.closest(".gp-weekly-wizard__preset-anchor"))setPresetOpen(false);if(state.openSwipe&&!e.target.closest("[data-swipe-shell]")){state.openSwipe=null;renderRequirements()}},key=e=>{if(e.key!=="Escape"||state.customOpen)return;if(state.presetOpen){e.preventDefault();setPresetOpen(false,true)}else if(state.openSwipe){state.openSwipe=null;renderRequirements()}else if(!state.busy)close()};
  q("[data-date]").addEventListener("click",()=>{state.dateOpen=!state.dateOpen;render()});q("[data-date-done]").addEventListener("click",()=>{state.dateOpen=false;render()});field("start").addEventListener("change",()=>{if(field("start").value)field("end").value=addDays(field("start").value,7);render();if(state.customOpen)updateFrequencyExamples()});q("[data-add]").addEventListener("click",()=>{state.pickerOpen=!state.pickerOpen;renderPicker()});q("[data-recent-toggle]").addEventListener("click",()=>{state.recentOpen=!state.recentOpen;renderPicker()});["name","amount","unit"].forEach(fieldName=>q(`[data-custom-${fieldName}]`).addEventListener("input",updateFrequencyExamples));
- root.querySelectorAll("[data-custom-mode]").forEach(button=>button.addEventListener("click",()=>{state.customMode=button.dataset.customMode;updateFrequencyExamples();}));
+ ["has-amount","pace"].forEach(fieldName=>q(`[data-custom-${fieldName}]`).addEventListener("input",updateFrequencyExamples));
+ root.querySelectorAll("[data-custom-mode]").forEach(button=>button.addEventListener("click",()=>{
+  const next=button.dataset.customMode;
+  if(next===state.customMode)return;
+  const amount=q("[data-custom-amount]"),unit=q("[data-custom-unit]");
+  customMeasures[state.customMode]={amount:amount.value,unit:unit.value};
+  state.customMode=next;
+  amount.value=customMeasures[next].amount??"";
+  unit.value=customMeasures[next].unit??"";
+  q("[data-custom-error]").hidden=true;
+  updateFrequencyExamples();
+ }));
  q("[data-custom-form]").addEventListener("submit",e=>{
   e.preventDefault();
   if(!state.customOpen)return;
   const customName=q("[data-custom-name]").value.trim(),customUnit=q("[data-custom-unit]").value.trim(),amount=Number(q("[data-custom-amount]").value);
-  if(!customName||!customUnit||!Number.isFinite(amount)||amount<=0){const message=q("[data-custom-error]");message.textContent="Enter a name, positive target, and unit.";message.hidden=false;return}
   const daily=state.customMode==="daily";
+  const hasAmount=!daily||q("[data-custom-has-amount]").checked;
+  if(!customName||hasAmount&&(!customUnit||!Number.isFinite(amount)||amount<=0)){
+   const message=q("[data-custom-error]");message.textContent=!customName?"Enter a name for the goal.":`Enter a positive ${daily?"daily":"weekly"} amount and a unit.`;message.hidden=false;return;
+  }
   returnToRequirements({restoreFocus:false});
-  add("custom",{customName,unit:daily?"days":customUnit,trackingMethod:state.customMode,targetAmount:daily?"":amount,dailyAmount:daily?amount:null,dailyUnit:daily?customUnit:null});
+  add("custom",{customName,unit:daily?"days":customUnit,trackingMethod:state.customMode,targetAmount:daily?"":amount,dailyAmount:daily&&hasAmount?amount:null,dailyUnit:daily&&hasAmount?customUnit:null,showDailyPace:!daily&&q("[data-custom-pace]").checked});
   resetCustom();
  });
  q("[data-custom-cancel]").addEventListener("click",()=>returnToRequirements());
- q("[data-undo-button]").addEventListener("click",()=>{if(!state.undo)return;const {item,index}=state.undo;hideUndo();state.requirements.splice(Math.min(index,state.requirements.length),0,item);renderRequirements(item)});root.querySelectorAll("[data-wager]").forEach(b=>b.addEventListener("click",()=>{syncWager();state.wagerType=b.dataset.wager;render()}));root.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>{state.step=Number(b.dataset.edit);render()}));q("[data-back]").addEventListener("click",()=>{if(!state.step)return close();syncWager();state.step--;render()});field("initials").addEventListener("input",()=>field("initials").value=field("initials").value.toUpperCase());overlay.addEventListener("click",e=>{if(e.target===overlay&&!state.busy){if(state.customOpen)returnToRequirements();else close()}});document.addEventListener("keydown",key);document.addEventListener("pointerdown",outside,true);q("[data-weekly-flow]").addEventListener("submit",async e=>{e.preventDefault();if(state.busy)return;const message=valid();if(message)return setError(message);if(state.step<2){state.step++;render();return}state.busy=true;render();try{await options.onSubmit({startDate:field("start").value,endDate:field("end").value,requirements:state.requirements.map(r=>({type:r.type,targetAmount:Number(r.targetAmount),...(r.type==="custom"?{customName:r.customName.trim(),unit:r.unit.trim(),trackingMethod:r.trackingMethod??null,dailyAmount:r.dailyAmount??null,dailyUnit:r.dailyUnit??null}: {})})),wagerType:state.wagerType,wagerDescription:state.wagers[state.wagerType].trim(),initials:field("initials").value.trim()});close()}catch(err){state.busy=false;render();setError(err?.message||"We couldn’t send that weekly Pact. Please try again.")}});render();return{close}}
+ q("[data-undo-button]").addEventListener("click",()=>{if(!state.undo)return;const {item,index}=state.undo;hideUndo();state.requirements.splice(Math.min(index,state.requirements.length),0,item);renderRequirements(item)});root.querySelectorAll("[data-wager]").forEach(b=>b.addEventListener("click",()=>{syncWager();state.wagerType=b.dataset.wager;render()}));root.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>{state.step=Number(b.dataset.edit);render()}));q("[data-back]").addEventListener("click",()=>{if(!state.step)return close();syncWager();state.step--;render()});field("initials").addEventListener("input",()=>field("initials").value=field("initials").value.toUpperCase());overlay.addEventListener("click",e=>{if(e.target===overlay&&!state.busy){if(state.customOpen)returnToRequirements();else close()}});document.addEventListener("keydown",key);document.addEventListener("pointerdown",outside,true);q("[data-weekly-flow]").addEventListener("submit",async e=>{e.preventDefault();if(state.busy)return;const message=valid();if(message)return setError(message);if(state.step<2){state.step++;render();return}state.busy=true;render();try{await options.onSubmit({startDate:field("start").value,endDate:field("end").value,requirements:state.requirements.map(r=>({type:r.type,targetAmount:Number(r.targetAmount),...(r.type==="custom"?{customName:r.customName.trim(),unit:r.unit.trim(),trackingMethod:r.trackingMethod??null,dailyAmount:r.dailyAmount??null,dailyUnit:r.dailyUnit??null,showDailyPace:r.showDailyPace===true}: {})})),wagerType:state.wagerType,wagerDescription:state.wagers[state.wagerType].trim(),initials:field("initials").value.trim()});close()}catch(err){state.busy=false;render();setError(err?.message||"We couldn’t send that weekly Pact. Please try again.")}});render();return{close}}
 window.GymPactWeeklyWizard={open};
 })();

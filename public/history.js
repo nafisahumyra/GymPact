@@ -373,9 +373,7 @@ function createRequirementScore(requirement) {
         icon.alt = "";
         identity.appendChild(icon);
     }
-    const customDefinition = requirement.trackingMethod === "daily"
-        ? `${Number(requirement.dailyAmount).toLocaleString(undefined, { maximumFractionDigits: 8 })} ${requirement.dailyUnit} / day`
-        : requirement.trackingMethod === "weekly" ? "Throughout the week" : "";
+    const customDefinition = window.GymPactCustomGoalTotal.description(requirement);
     text.textContent = requirement.type === "custom"
         ? [requirement.customName || "Custom goal", customDefinition].filter(Boolean).join(" · ")
         : details.label;

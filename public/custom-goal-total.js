@@ -23,7 +23,7 @@
         return duration && Number.isFinite(total) && total > 0 ? number(Number((total / duration).toFixed(1))) : null;
     }
     function cumulativeTodayLabel(goal, pact) {
-        if (goal.trackingMethod !== "weekly") return null;
+        if (goal.trackingMethod !== "weekly" || goal.showDailyPace !== true) return null;
         const name = goal.customName?.trim();
         const unit = goal.unit?.trim();
         if (!name || !unit) return null;
@@ -33,8 +33,12 @@
         const sentenceName = name === name.charAt(0) + name.slice(1).toLocaleLowerCase() && name !== name.toLocaleUpperCase() ? name.toLocaleLowerCase() : name;
         return estimate === null ? null : `Aim for ≈ ${estimate} ${unit} of ${sentenceName}`;
     }
+    function dailyDefinition(goal) {
+        return goal?.trackingMethod === "daily" && Number(goal.dailyAmount) > 0 && goal.dailyUnit?.trim()
+            ? `${number(goal.dailyAmount)} ${goal.dailyUnit} / day` : "";
+    }
     function description(goal) {
-        if (goal?.trackingMethod === "daily") return `${number(goal.dailyAmount)} ${goal.dailyUnit} / day`;
+        if (goal?.trackingMethod === "daily") return dailyDefinition(goal) || "Once per completed day";
         if (goal?.trackingMethod === "weekly") return "Throughout the week";
         return "";
     }
@@ -228,5 +232,5 @@
     }
 
     const save = (client, params) => request(client, { ...params, action: "set-total" });
-    window.GymPactCustomGoalTotal = { open, openTracking, request, save, dayStrip, description, eligibleDays, dailyEstimate, cumulativeTodayLabel, localDate };
+    window.GymPactCustomGoalTotal = { open, openTracking, request, save, dayStrip, description, dailyDefinition, eligibleDays, dailyEstimate, cumulativeTodayLabel, localDate };
 })();
