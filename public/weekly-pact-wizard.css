@@ -26,7 +26,7 @@
 .gp-weekly-wizard__requirement{position:relative;padding:15px;border-radius:14px;background:#203325;transition:transform .18s ease;will-change:transform}
 .gp-weekly-wizard__mandatory-requirement{margin-bottom:12px}
 .gp-weekly-wizard__swipe-shell{position:relative;margin-bottom:12px;overflow:hidden;border-radius:14px;background:#592f30}
-.gp-weekly-wizard__swipe-delete{position:absolute;inset:0 0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:72px;border:0;background:#592f30;color:#ffd4cf;font-size:10px;font-weight:500}
+.gp-weekly-wizard__swipe-delete{position:absolute;inset:0 0 0 auto;display:grid;place-items:center;width:72px;border:0;background:#592f30;color:#ffd4cf}
 .gp-weekly-wizard__swipe-delete svg{width:19px;height:19px}
 .gp-weekly-wizard__requirement.is-revealed{transform:translateX(-72px)}
 .gp-weekly-wizard__requirement-main{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:start;gap:12px}
