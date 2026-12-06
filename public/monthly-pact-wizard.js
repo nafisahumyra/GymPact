@@ -48,7 +48,7 @@
                 <section data-step="2" hidden><p class="gp-monthly-wizard__eyebrow">YOUR UPDATES</p><h2>How would you<br>like to check in?</h2><p class="gp-monthly-wizard__intro">Keep it measurable, or just share your journey.</p>
                     <button type="button" class="gp-monthly-wizard__choice" data-tracking-mode="track">${chartIcon}<span class="gp-monthly-wizard__choice-copy"><strong>Track progress + check-ins</strong><small>Update a number and add optional notes.</small></span><span class="gp-monthly-wizard__radio"></span></button>
                     <button type="button" class="gp-monthly-wizard__choice" data-tracking-mode="checkins_only">${noteIcon}<span class="gp-monthly-wizard__choice-copy"><strong>Check-ins only</strong><small>Share notes without a numeric target.</small></span><span class="gp-monthly-wizard__radio"></span></button>
-                    <div data-numeric><div class="gp-monthly-wizard__fields"><label>Target<input data-field="target" inputmode="decimal" min="0.01" step="any" type="number"></label><label>Unit<select data-field="unit"><option>reps</option><option>minutes</option><option>miles</option><option>kilometres</option><option>sessions</option><option>laps</option></select></label></div><label data-start-label>Current best<input data-field="starting-value" inputmode="decimal" min="0" step="any" type="number"></label></div>
+                    <div data-numeric><div class="gp-monthly-wizard__fields"><label>Target<input data-field="target" inputmode="decimal" min="0.01" step="any" type="number"></label><label>Unit<select data-field="unit"><option>reps</option><option>minutes</option><option>miles</option><option>kilometres</option><option>sessions</option><option>laps</option></select></label></div></div>
                     <p class="gp-monthly-wizard__fine">Updates are shared with ${escape(options.partnerName || "your Pact partner")}. Marking your goal achieved is always a separate action.</p>
                 </section>
                 <section data-step="3" hidden><p class="gp-monthly-wizard__eyebrow">ONE LAST LOOK</p><h2>Ready to make<br>a pact?</h2><div class="gp-monthly-wizard__review"><span class="gp-monthly-wizard__review-month"></span><h3></h3><div class="gp-monthly-wizard__review-tracking"></div></div><div class="gp-monthly-wizard__review-row"><span>Partner</span><strong></strong></div><div class="gp-monthly-wizard__review-consequence"><span>Shared consequence</span><p></p></div><p class="gp-monthly-wizard__fine" data-review-note></p><label>Your initials<input class="gp-monthly-wizard__initials" data-field="initials" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Initials"></label><p class="gp-monthly-wizard__fine">By initialing, you agree to this pact and its shared consequence.</p></section>
@@ -90,7 +90,6 @@
         field("goal").value = state.goal;
         field("target").value = state.target;
         field("unit").value = state.unit;
-        field("starting-value").value = state.startingValue;
 
         // Persist only the controls on the active step. Once a step is hidden,
         // both agreement goal variants are hidden too; reading the first one
@@ -104,11 +103,10 @@
             if (state.step === 2) {
                 state.target = field("target").value;
                 state.unit = field("unit").value;
-                state.startingValue = field("starting-value").value;
             }
             if (state.step === 3) state.initials = field("initials").value.toUpperCase();
         }
-        function trackingText() { if (state.trackingMode === "checkins_only") return "Check-ins only · No numeric target"; const prefix = state.goalType === "single_attempt" ? "Single attempt · Current best" : "Cumulative"; return `${prefix}: ${state.startingValue} / ${state.target} ${state.unit} · Check-ins included`; }
+        function trackingText() { if (state.trackingMode === "checkins_only") return "Check-ins only · No numeric target"; const prefix = state.goalType === "single_attempt" ? "Single attempt" : "Cumulative"; return `${prefix}: ${state.target} ${state.unit} · Check-ins included`; }
         function render() {
             root.querySelectorAll("[data-step]").forEach((page, index) => { page.hidden = index !== state.step; });
             root.querySelectorAll(".gp-monthly-wizard__steps span").forEach((item, index) => item.classList.toggle("is-current", index <= state.step));
@@ -120,18 +118,14 @@
             root.querySelectorAll("[data-goal-type]").forEach(button => { const selected = button.dataset.goalType === state.goalType; button.classList.toggle("is-selected", selected); button.setAttribute("aria-pressed", String(selected)); });
             root.querySelectorAll("[data-tracking-mode]").forEach(button => { const selected = button.dataset.trackingMode === state.trackingMode; button.classList.toggle("is-selected", selected); button.setAttribute("aria-pressed", String(selected)); });
             root.querySelector("[data-numeric]").hidden = state.trackingMode === "checkins_only";
-            const currentBest = root.querySelector("[data-start-label]");
-            currentBest.hidden = state.goalType !== "single_attempt";
-            if (state.goalType === "cumulative") state.startingValue = 0;
-            field("starting-value").value = state.startingValue;
-            root.querySelector("[data-start-label]").firstChild.textContent = "Current best";
+            state.startingValue = 0;
             if (state.step === 3) { root.querySelector(".gp-monthly-wizard__review-month").textContent = options.monthLabel || "Monthly pact"; root.querySelector(".gp-monthly-wizard__review h3").textContent = state.goal.trim(); root.querySelector(".gp-monthly-wizard__review-tracking").textContent = trackingText(); root.querySelector(".gp-monthly-wizard__review-row strong").textContent = options.partnerName || "Your partner"; root.querySelector(".gp-monthly-wizard__review-consequence p").textContent = state.consequence.trim(); }
             setError("");
         }
         function validate() {
             capture();
             if (state.step === 0 && (!state.goal.trim() || !state.consequence.trim())) return "Add your goal and shared consequence.";
-            if (state.step === 2 && state.trackingMode === "track" && (!(Number(state.target) > 0) || (state.goalType === "single_attempt" && (state.startingValue === "" || Number(state.startingValue) < 0)))) return "Enter a positive target and a current best of zero or more.";
+            if (state.step === 2 && state.trackingMode === "track" && !(Number(state.target) > 0)) return "Enter a positive target.";
             if (state.step === 3 && !state.initials.trim()) return "Add your initials to sign the pact.";
             return "";
         }
@@ -140,7 +134,7 @@
         root.querySelector(".gp-monthly-wizard__back").addEventListener("click", () => { if (state.step === 0) { close(); return; } capture(); state.step -= 1; render(); });
         overlay.addEventListener("click", event => { if (event.target === overlay && !state.busy) close(); });
         field("initials").addEventListener("input", () => { const cursor = field("initials").selectionStart; field("initials").value = field("initials").value.toUpperCase(); field("initials").setSelectionRange(cursor, cursor); });
-        form.addEventListener("submit", async event => { event.preventDefault(); if (state.busy) return; const message = validate(); if (message) { setError(message); return; } if (state.step < 3) { state.step += 1; render(); return; } state.busy = true; render(); try { await options.onSubmit({ goal: state.goal.trim(), consequence: state.consequence.trim(), signature: state.initials.trim(), goalType: state.goalType, trackingMode: state.trackingMode, target: state.trackingMode === "track" ? Number(state.target) : null, unit: state.trackingMode === "track" ? state.unit : null, startingValue: state.trackingMode === "track" ? (state.goalType === "single_attempt" ? Number(state.startingValue) : 0) : null }); close(); } catch (submitError) { state.busy = false; render(); setError(submitError?.message || "We couldn’t save that Month Pact. Please try again."); } });
+        form.addEventListener("submit", async event => { event.preventDefault(); if (state.busy) return; const message = validate(); if (message) { setError(message); return; } if (state.step < 3) { state.step += 1; render(); return; } state.busy = true; render(); try { await options.onSubmit({ goal: state.goal.trim(), consequence: state.consequence.trim(), signature: state.initials.trim(), goalType: state.goalType, trackingMode: state.trackingMode, target: state.trackingMode === "track" ? Number(state.target) : null, unit: state.trackingMode === "track" ? state.unit : null, startingValue: state.trackingMode === "track" ? 0 : null }); close(); } catch (submitError) { state.busy = false; render(); setError(submitError?.message || "We couldn’t save that Month Pact. Please try again."); } });
         render();
         window.setTimeout(() => field("goal").focus(), 0);
         return { close };
