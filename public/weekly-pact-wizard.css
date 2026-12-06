@@ -2,6 +2,7 @@
 .gp-weekly-wizard-overlay{position:fixed;z-index:90;inset:0;display:grid;place-items:start center;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:#030704cc}
 .gp-weekly-wizard{box-sizing:border-box;width:min(100%,440px);margin:auto;padding:24px;border:1px solid #344632;border-radius:24px;background:#102015;color:#e7efdf;font:14px/1.5 Inter,sans-serif;font-synthesis:none}
 .gp-weekly-wizard *{box-sizing:border-box}
+.gp-weekly-wizard{--weekly-divider-gap-above:12px;--weekly-divider-gap-below:11px}
 .gp-weekly-wizard [hidden]{display:none!important}
 .gp-weekly-wizard button,.gp-weekly-wizard input,.gp-weekly-wizard textarea{font-family:inherit}
 .gp-weekly-wizard>header,.gp-weekly-wizard__context,.gp-weekly-wizard__section-head,.gp-weekly-wizard__requirement-main,.gp-weekly-wizard__requirement-foot,.gp-weekly-wizard footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -36,9 +37,9 @@
 .gp-weekly-wizard__requirement-unit{margin-top:5px;color:#9fb293;font-size:12px}
 .gp-weekly-wizard__target-column{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .gp-weekly-wizard__target{width:92px;padding:10px 5px;border:1px solid #51664a;border-radius:12px;background:#16261a;color:#eaf1e3;font-size:17px;text-align:center}
-.gp-weekly-wizard__pace{display:flex;align-items:center;gap:3px;color:#b8dda2;font-size:11px;line-height:18px}
+.gp-weekly-wizard .gp-weekly-wizard__pace{display:flex;align-items:center;gap:3px;margin:0;padding:0;color:#b8dda2;font-size:11px;line-height:18px}
 .gp-weekly-wizard__pace input{box-sizing:content-box;width:37px;height:18px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:500 11px/18px Inter,sans-serif;text-align:right}
-.gp-weekly-wizard__requirement-foot{gap:8px 12px;min-height:24px;margin-top:12px;padding-top:11px;border-top:1px solid #354a34;color:#9fb293;font-size:11px;flex-wrap:wrap}
+.gp-weekly-wizard__requirement-foot{gap:8px 12px;min-height:24px;margin-top:var(--weekly-divider-gap-above);padding-top:var(--weekly-divider-gap-below);border-top:1px solid #354a34;color:#9fb293;font-size:11px;flex-wrap:wrap}
 .gp-weekly-wizard__preset-anchor{position:relative;display:flex;align-items:center;margin-left:auto}
 .gp-weekly-wizard__preset-trigger{display:grid;place-items:center;width:28px;height:26px;padding:0;border:0;background:transparent;color:#b8dda2}
 .gp-weekly-wizard__preset-trigger svg{width:14px;height:14px}
@@ -101,7 +102,8 @@ html:has(.gp-custom-goal-dialog[open]){overflow:hidden;overscroll-behavior:none}
 .gp-weekly-wizard__review button{position:absolute;top:10px;right:12px;border:0;background:transparent;color:#b6e599;font-size:12px}
 .gp-weekly-wizard__review h3{margin:8px 0 12px;font-size:18px}
 .gp-weekly-wizard__review p{padding:7px 0;border-top:1px solid #3e5140}
-.gp-weekly-wizard__review-wager span{color:#b7cfa8;font-size:12px}
+.gp-weekly-wizard__review-wager span{display:block;color:#b7cfa8;font-size:12px}
+.gp-weekly-wizard__review-wager p{margin:var(--weekly-divider-gap-above) 0 0;padding:var(--weekly-divider-gap-below) 0 0}
 .gp-weekly-wizard .gp-weekly-wizard__initials-row{display:flex;width:100%;gap:16px;align-items:center;justify-content:space-between}
 .gp-weekly-wizard .gp-weekly-wizard__initials{flex:0 1 88px;min-width:0;width:88px;height:34px;margin:0;padding:0 11px;border:1px solid #4a6042;border-radius:9px;background:#142419;color:#e7efdf;text-align:left;text-transform:uppercase;font:400 14px Inter,sans-serif}
 .gp-weekly-wizard__initials::placeholder{color:#879186;opacity:1;font-weight:400;text-transform:none}
