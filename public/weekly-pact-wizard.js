@@ -30,7 +30,7 @@ function open(options){
    <div><label for="gp-custom-unit">Unit</label><input id="gp-custom-unit" data-custom-unit maxlength="24" placeholder="e.g. minutes"></div>
   </div>
   <label class="gp-custom-frequency-toggle" data-custom-pace-toggle hidden><input type="checkbox" data-custom-pace><span>Show a daily pace suggestion</span></label>
-  <p class="gp-custom-frequency-summary" data-custom-summary></p>
+  <p class="gp-custom-frequency-summary" data-custom-summary hidden></p>
   <p data-custom-error role="alert" hidden></p>
   <button class="gp-custom-frequency-add" type="submit" data-custom-add>Add requirement</button>
   <button class="gp-custom-frequency-cancel" type="button" data-custom-cancel>Cancel</button>
@@ -55,7 +55,8 @@ function open(options){
   q("#gp-custom-fields").hidden=daily&&!hasAmount;
   q("[data-custom-amount-label]").textContent=daily?"Daily amount":"Weekly amount";
   const summary=q("[data-custom-summary]");
-  if(daily&&!hasAmount)summary.textContent="Choose how many days on the requirements list";
+  summary.hidden=daily&&!hasAmount;
+  if(summary.hidden)summary.textContent="";
   else if(!ready)summary.textContent=daily?"Enter a daily amount and unit":"Enter a weekly amount and unit";
   else if(daily)summary.textContent=`${label}: ${num(amount)} ${measure} / day`;
   else if(showPace){
