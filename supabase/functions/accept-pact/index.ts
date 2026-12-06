@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { getAdminClient, verifyGymPactSession } from "../_shared/gympact-session.ts";
 import { getDataEnvironment } from "../_shared/data-environment.ts";
 import { ensureStepTrackerForPact } from "../_shared/step-tracking.ts";
+import { getPactStepDates } from "../_shared/pact-requirements.ts";
 
 const allowedOrigins = new Set([
   "http://localhost:3000",
@@ -72,7 +73,7 @@ serve(async (request) => {
     const admin = getAdminClient();
     const { data: pendingPact, error: pactError } = await admin
       .from("pacts")
-      .select("id, created_by, pact_participants(user_id)")
+      .select("id, created_by, start_date, end_date, pact_participants(user_id), pact_requirements(custom_tracking_method,target_amount)")
       .eq("id", pactId)
       .eq("data_environment", environment)
       .eq("status", "pending")
@@ -99,14 +100,22 @@ serve(async (request) => {
       });
     }
 
+    const acceptedAt = new Date().toISOString();
+    const daily = pendingPact.pact_requirements?.filter(requirement => requirement.custom_tracking_method === "daily") ?? [];
+    if (daily.length) {
+      const { eligible } = getPactStepDates({ ...pendingPact, active_at: acceptedAt });
+      if (daily.some(requirement => Number(requirement.target_amount) > eligible.length)) {
+        return Response.json({ error: "There aren’t enough pact days left to meet a daily goal. Ask your partner to send a new pact with updated dates." }, { status: 409, headers: corsHeaders });
+      }
+    }
     const { data: pact, error: updateError } = await admin
       .from("pacts")
       .update({
         status: "active",
-        active_at: new Date().toISOString(),
+        active_at: acceptedAt,
         accepted_initials: normalizedInitials,
         accepted_by: athleteId,
-        accepted_at: new Date().toISOString(),
+        accepted_at: acceptedAt,
       })
       .eq("id", pactId)
       .eq("data_environment", environment)

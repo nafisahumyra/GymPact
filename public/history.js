@@ -373,8 +373,13 @@ function createRequirementScore(requirement) {
         icon.alt = "";
         identity.appendChild(icon);
     }
-    text.textContent = details.label;
-    score.textContent = `${Number(requirement.completed || 0).toLocaleString()} / ${Number(requirement.targetAmount || 0).toLocaleString()}`;
+    const customDefinition = requirement.trackingMethod === "daily"
+        ? `${Number(requirement.dailyAmount).toLocaleString(undefined, { maximumFractionDigits: 8 })} ${requirement.dailyUnit} / day`
+        : requirement.trackingMethod === "weekly" ? "Throughout the week" : "";
+    text.textContent = requirement.type === "custom"
+        ? [requirement.customName || "Custom goal", customDefinition].filter(Boolean).join(" · ")
+        : details.label;
+    score.textContent = `${Number(requirement.completed || 0).toLocaleString()} / ${Number(requirement.targetAmount || 0).toLocaleString()}${requirement.type === "custom" && requirement.unit ? ` ${requirement.unit}` : ""}`;
     identity.appendChild(text);
     label.append(identity, score);
     row.appendChild(label);

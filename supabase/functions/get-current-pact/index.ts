@@ -109,14 +109,14 @@ async function recentCustomRequirements(
   const ownPacts = (pacts ?? []).filter(pact => pact.pact_participants?.some(participant => participant.user_id === viewerId));
   const groups = await Promise.all(ownPacts.map(pact => getPactRequirements(admin, pact.id)));
   const seen = new Set<string>();
-  const recent: Array<{ customName: string; unit: string; targetAmount: number }> = [];
+  const recent: Array<Awaited<ReturnType<typeof getPactRequirements>>[number]> = [];
   for (const requirements of groups) {
     for (const requirement of requirements) {
       if (requirement.type !== "custom" || !requirement.customName || !requirement.unit) continue;
-      const key = `${requirement.customName.trim().toLocaleLowerCase()}\u0000${requirement.unit.trim().toLocaleLowerCase()}`;
+      const key = JSON.stringify([requirement.customName.trim().toLocaleLowerCase(), requirement.unit.trim().toLocaleLowerCase(), requirement.trackingMethod, requirement.dailyAmount, requirement.dailyUnit?.trim().toLocaleLowerCase()]);
       if (seen.has(key)) continue;
       seen.add(key);
-      recent.push({ customName: requirement.customName, unit: requirement.unit, targetAmount: Number(requirement.targetAmount) });
+      recent.push(requirement);
       if (recent.length === 6) return recent;
     }
   }

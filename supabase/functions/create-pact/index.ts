@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { getAdminClient, verifyGymPactSession } from "../_shared/gympact-session.ts";
 import { getDataEnvironment } from "../_shared/data-environment.ts";
+import { getPactStepDates } from "../_shared/pact-requirements.ts";
 
 const allowedOrigins = new Set([
   "http://localhost:3000",
@@ -105,6 +106,22 @@ serve(async (request) => {
         return jsonResponse({ error: "Weekly Pacts must start on a valid day and run for exactly seven days." }, 400, corsHeaders);
       }
     }
+    const explicitCustom = requirements.filter(requirement => requirement.type === "custom" && requirement.trackingMethod != null);
+    if (explicitCustom.length) {
+      if (timeframe !== "week") return jsonResponse({ error: "Custom tracking methods are available for weekly Pacts." }, 400, corsHeaders);
+      const { eligible } = getPactStepDates({ start_date: startDate, end_date: endDate, active_at: new Date().toISOString() });
+      for (const requirement of explicitCustom) {
+        if (!["daily", "weekly"].includes(requirement.trackingMethod) ||
+          (requirement.trackingMethod === "weekly" && (requirement.dailyAmount != null || requirement.dailyUnit != null)) ||
+          (requirement.trackingMethod === "daily" && (requirement.unit !== "days" || !Number.isFinite(Number(requirement.dailyAmount)) || Number(requirement.dailyAmount) <= 0 ||
+            typeof requirement.dailyUnit !== "string" || !requirement.dailyUnit.trim() || requirement.dailyUnit.trim().length > 24))) {
+          return jsonResponse({ error: "Enter a valid custom tracking definition." }, 400, corsHeaders);
+        }
+        if (requirement.trackingMethod === "daily" && (!Number.isInteger(Number(requirement.targetAmount)) || Number(requirement.targetAmount) > eligible.length)) {
+          return jsonResponse({ error: `Daily goals must use a whole number of days, up to ${eligible.length} for this pact.` }, 400, corsHeaders);
+        }
+      }
+    }
 
     const admin = getAdminClient();
     const { data: athletes, error: athletesError } = await admin
@@ -117,7 +134,7 @@ serve(async (request) => {
     }
 
     const participantIds = athletes.map(athlete => athlete.id);
-    const { data: pact, error: pactError } = await admin.rpc("create_gympact_pact_with_requirements_in_environment", {
+    const { data: pact, error: pactError } = await admin.rpc("create_gympact_pact_with_custom_methods", {
       p_created_by: createdBy,
       p_timeframe: timeframe,
       p_wager_type: wagerType,

@@ -11,6 +11,9 @@ export type PactRequirement = {
   progressKey: string;
   customName: string | null;
   unit: string | null;
+  trackingMethod: "daily" | "weekly" | null;
+  dailyAmount: number | null;
+  dailyUnit: string | null;
 };
 
 type Participant = { userId: string; displayName: string };
@@ -137,7 +140,7 @@ function repetitionTotal(measurements: unknown) {
 export async function getPactRequirements(admin: AdminClient, pactId: string): Promise<PactRequirement[]> {
   const { data, error } = await admin
     .from("pact_requirements")
-    .select("id, requirement_type, target_amount, position, progress_key, custom_name, unit")
+    .select("id, requirement_type, target_amount, position, progress_key, custom_name, unit, custom_tracking_method, daily_amount, daily_unit")
     .eq("pact_id", pactId)
     .order("position");
   if (error) throw error;
@@ -149,6 +152,9 @@ export async function getPactRequirements(admin: AdminClient, pactId: string): P
     progressKey: item.progress_key || item.requirement_type,
     customName: item.custom_name || null,
     unit: item.unit || null,
+    trackingMethod: item.custom_tracking_method ?? null,
+    dailyAmount: item.daily_amount == null ? null : Number(item.daily_amount),
+    dailyUnit: item.daily_unit ?? null,
   }));
 }
 
@@ -220,6 +226,7 @@ export async function getPactRequirementProgress(
 
   const customRequirements = requirements.filter(requirement => requirement.type === "custom");
   const customTotals = new Map<string, number>();
+  const completedDates = new Map<string, Set<string>>();
   if (customRequirements.length) {
     const { data: rows, error: customError } = await admin
       .from("weekly_custom_goal_progress")
@@ -233,6 +240,22 @@ export async function getPactRequirementProgress(
       customTotals.set(`${row.user_id}:${row.requirement_id}`, Number(row.amount) || 0);
     });
   }
+  const dailyRequirements = customRequirements.filter(requirement => requirement.trackingMethod === "daily");
+  const customWeek = dailyRequirements.length ? getPactStepDates(pact) : null;
+  if (customWeek) {
+    const { data: rows, error: daysError } = await admin.from("weekly_custom_goal_days")
+      .select("requirement_id, user_id, local_date")
+      .eq("pact_id", pact.id).eq("data_environment", pact.data_environment ?? "production")
+      .in("requirement_id", dailyRequirements.map(requirement => requirement.id))
+      .in("user_id", participants.map(participant => participant.userId));
+    if (daysError) throw daysError;
+    (rows ?? []).forEach(row => {
+      const key = `${row.user_id}:${row.requirement_id}`;
+      if (!completedDates.has(key)) completedDates.set(key, new Set());
+      completedDates.get(key)!.add(row.local_date);
+    });
+  }
+  const customEligibleDays = new Set(customWeek?.eligible);
 
   return participants.map(participant => {
     const totalsForAthlete = totals.get(participant.userId) ?? { workouts: 0, hiit: 0, steps: 0, pushups: 0, pullups: 0 };
@@ -244,6 +267,12 @@ export async function getPactRequirementProgress(
         ...requirement,
         completed: Math.min(raw, requirement.targetAmount),
         rawCompleted: raw,
+        ...(requirement.trackingMethod === "daily" && customWeek ? {
+          customDays: customWeek.days.map(date => ({
+            date, eligible: customEligibleDays.has(date),
+            completed: completedDates.get(`${participant.userId}:${requirement.id}`)?.has(date) ?? false,
+          })),
+        } : {}),
       };
     });
     // Internal composition data: get-current-pact can derive today's pace

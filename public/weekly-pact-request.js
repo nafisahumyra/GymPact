@@ -55,6 +55,8 @@
             add("metric-name", requirement.type === "custom" ? requirement.customName || "Custom goal" : names[requirement.type] || requirement.type);
             const unit = requirement.type === "custom" ? requirement.unit : units[requirement.type] || requirement.unit;
             add("per", unit ? `${unit}/week` : "/ week");
+            const definition = window.GymPactCustomGoalTotal?.description(requirement);
+            if (definition) add("per", definition);
             metricGrid.appendChild(metric);
         }
         const input = q("input");

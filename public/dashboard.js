@@ -868,7 +868,7 @@ function updateWeeklyFulfilledStreak() {
 function formatRenewalRequirementResult(requirement) {
     const completed = Number(requirement?.completed || 0).toLocaleString();
     const target = Number(requirement?.targetAmount || 0).toLocaleString();
-    return `${completed}/${target}`;
+    return `${completed}/${target}${requirement?.type === "custom" && requirement.unit ? ` ${requirement.unit}` : ""}`;
 }
 
 function appendWeeklyFulfilledCard(container, candidate, dismissalKey) {
@@ -953,7 +953,7 @@ function appendWeeklyFulfilledCard(container, candidate, dismissalKey) {
         const row = document.createElement("div");
         row.className = "weekly-fulfilled-requirement-row";
         const label = document.createElement("span");
-        label.textContent = getRequirementLabel(requirementDefinition);
+        label.textContent = getDetailedRequirementLabel(requirementDefinition);
         row.appendChild(label);
         participants.slice(0, 2).forEach(participant => {
             const value = document.createElement("span");
@@ -1013,7 +1013,10 @@ async function openWeeklyPactWizard({ renewal = false } = {}) {
             const { data, error } = await GymPactSupabase.getClient().functions.invoke("create-pact", {
                 body: { sessionToken, createdBy: athleteId, timeframe: "week", dataEnvironment: "production", ...values }
             });
-            if (error || data?.error) throw new Error(data?.error || "We couldn’t send that weekly Pact.");
+            if (error || data?.error) {
+                const details = await error?.context?.json?.().catch(() => null);
+                throw new Error(details?.error || data?.error || "We couldn’t send that weekly Pact.");
+            }
             await loadCurrentChallenge();
             showDashboardTab("overview");
         }
@@ -1034,7 +1037,7 @@ function appendWeeklyRenewalPrompt(container) {
     const results = document.createElement("div"); results.className = "weekly-renewal-results";
     (candidate.results || []).forEach(person => {
         const line = document.createElement("p"); const name = document.createElement("strong"); name.textContent = person.userId === sessionStorage.getItem("gymPactSelectedAthleteId") ? "You" : person.displayName;
-        const details = document.createElement("span"); details.textContent = (person.requirements || []).map(requirement => `${getRequirementLabel(requirement)} ${Number(requirement.completed || 0).toLocaleString()}/${Number(requirement.targetAmount || 0).toLocaleString()}${requirement.unit ? ` ${requirement.unit}` : ""}`).join(" · ");
+        const details = document.createElement("span"); details.textContent = (person.requirements || []).map(requirement => `${getDetailedRequirementLabel(requirement)} ${Number(requirement.completed || 0).toLocaleString()}/${Number(requirement.targetAmount || 0).toLocaleString()}${requirement.unit ? ` ${requirement.unit}` : ""}`).join(" · ");
         line.append(name, details); results.append(line);
     });
     const actions = document.createElement("div"); actions.className = "weekly-renewal-actions";
@@ -1208,7 +1211,9 @@ async function respondToPendingChallenge(action, actionButtons) {
     } catch (error) {
 
         console.error("Unable to respond to Pact.", error);
-        alert("We couldn't update that Pact. Please try again.");
+        const details = await error?.context?.json?.().catch(() => null);
+        if (signatureError) signatureError.textContent = details?.error || "We couldn't update that Pact. Please try again.";
+        else alert(details?.error || "We couldn't update that Pact. Please try again.");
 
         buttons.forEach(button => {
 
@@ -1314,6 +1319,11 @@ function getRequirementLabel(requirement) {
     if (type === "custom") return requirement?.customName || "Custom goal";
     return { workouts: "Workouts", hiit: "HIIT sessions", steps: "Steps", pushups: "Pushups", pullups: "Pullups" }[type] || type;
 
+}
+
+function getDetailedRequirementLabel(requirement) {
+    const definition = window.GymPactCustomGoalTotal.description(requirement);
+    return definition ? `${getRequirementLabel(requirement)} · ${definition}` : getRequirementLabel(requirement);
 }
 
 function getRequirementText(requirement) {
@@ -1450,8 +1460,8 @@ function appendRequirementTarget(container, requirement, timeframe) {
 
     row.classList.add("pact-requirement", "pact-requirement-target");
     label.classList.add("pact-requirement-label");
-    text.textContent = getRequirementLabel(requirement);
-    target.textContent = `${requirement.targetAmount.toLocaleString()} / ${timeframe}`;
+    text.textContent = getDetailedRequirementLabel(requirement);
+    target.textContent = `${requirement.targetAmount.toLocaleString()}${requirement.unit ? ` ${requirement.unit}` : ""} / ${timeframe}`;
     label.append(text, target);
     row.appendChild(label);
     container.appendChild(row);
@@ -1679,7 +1689,15 @@ function createPactComparisonMetric(requirementDefinition, participants, selecte
         comparison.appendChild(createPactComparisonPerson(requirement, participant, selectedAthleteId, requirementDefinition, isSegmented, index));
 
     });
-    metric.append(title, comparison);
+    metric.appendChild(title);
+    const definition = window.GymPactCustomGoalTotal.description(requirementDefinition);
+    if (definition) {
+        const detail = document.createElement("small");
+        detail.className = "custom-goal-definition";
+        detail.textContent = definition;
+        metric.appendChild(detail);
+    }
+    metric.appendChild(comparison);
     return metric;
 
 }
@@ -1690,7 +1708,7 @@ function createPactComparisonPerson(requirement, participant, selectedAthleteId,
     const value = document.createElement("div");
     const achieved = document.createElement("strong");
     const target = document.createElement("span");
-    const completed = Number(requirement?.completed) || 0;
+    const completed = Number(requirement?.trackingMethod ? requirement.rawCompleted ?? requirement.completed : requirement?.completed) || 0;
     const targetAmount = Number(requirement?.targetAmount) || 0;
     const percent = getRequirementProgressPercent(requirement);
     const isYou = participant.userId === selectedAthleteId;
@@ -3235,16 +3253,16 @@ function requirementCopy(type, count) {
 
 }
 
-function openCustomGoalTotal(requirement, challenge) {
+function openCustomGoalTotal(requirement, challenge, selectedDate) {
     const sessionToken = sessionStorage.getItem("gymPactSessionToken");
     const userId = sessionStorage.getItem("gymPactSelectedAthleteId");
     if (!sessionToken || !userId || !requirement?.id || challenge?.status !== "active" || currentChallenge?.id !== challenge.id) return;
-    window.GymPactCustomGoalTotal.open(requirement, {
-        save: total => window.GymPactCustomGoalTotal.save(GymPactSupabase.getClient(), {
-            sessionToken, userId, pactId: challenge.id, requirementId: requirement.id, dataEnvironment: "production", total
-        }),
-        refresh: () => loadCurrentChallenge({ preserveOnError: true })
-    });
+    const custom = window.GymPactCustomGoalTotal;
+    const identity = { sessionToken, userId, pactId: challenge.id, requirementId: requirement.id, dataEnvironment: "production" };
+    const refresh = () => loadCurrentChallenge({ preserveOnError: true });
+    if (requirement.trackingMethod) {
+        custom.openTracking(requirement, { selectedDate, refresh, request: payload => custom.request(GymPactSupabase.getClient(), { ...identity, ...payload }) });
+    } else custom.open(requirement, { save: total => custom.save(GymPactSupabase.getClient(), { ...identity, total }), refresh });
 }
 
 function createProgressScene({ idle = false, userId = null } = {}) {
@@ -3443,6 +3461,7 @@ function renderProgressRace() {
     }
     const selectedStripRequirement = selectedParticipant?.requirements?.find(requirement => (requirement.progressKey || requirement.type) === progressSelectedRequirementType) || null;
     const showingStepsStrip = selectedStripRequirement?.type === "steps";
+    const showingDailyGoal = selectedStripRequirement?.trackingMethod === "daily";
     if (showingStepsStrip && pactStepBreakdownPactId !== challenge?.id) {
         pactStepBreakdown = null;
         loadPactStepBreakdown(challenge);
@@ -3464,8 +3483,8 @@ function renderProgressRace() {
     strip.className = `progress-week-strip${challenge ? "" : " is-empty"}`;
     stripHeader.className = "progress-week-strip-header";
     switcher.className = "progress-person-switch";
-    dayButtons.className = showingStepsStrip ? "progress-step-buttons" : "progress-day-buttons";
-    dayButtons.setAttribute("aria-label", showingStepsStrip ? "Daily Steps" : "Workout days");
+    dayButtons.className = showingStepsStrip || showingDailyGoal ? "progress-step-buttons" : "progress-day-buttons";
+    dayButtons.setAttribute("aria-label", showingStepsStrip ? "Daily Steps" : showingDailyGoal ? "Daily goal" : "Workout days");
     summary.className = "progress-day-summary";
     summary.setAttribute("role", "status");
 
@@ -3490,6 +3509,10 @@ function renderProgressRace() {
 
     if (showingStepsStrip) {
         dayButtons.appendChild(createPactStepsStrip(stripParticipant, selectedStripRequirement, challenge, { placement: "week" }));
+    } else if (showingDailyGoal) {
+        dayButtons.appendChild(window.GymPactCustomGoalTotal.dayStrip(selectedStripRequirement, {
+            onDay: selectedParticipant.userId === viewerId ? date => openCustomGoalTotal(selectedStripRequirement, challenge, date) : undefined
+        }));
     } else days.forEach(date => {
 
         const button = document.createElement("button");
@@ -3520,7 +3543,7 @@ function renderProgressRace() {
 
     });
 
-    if (!showingStepsStrip && challenge && progressSelectedDay) {
+    if (!showingStepsStrip && !showingDailyGoal && challenge && progressSelectedDay) {
 
         const workouts = stripParticipant?.workoutDays?.filter(workout => workout.date === progressSelectedDay) || [];
         const label = stripParticipant?.userId === viewerId ? "You" : stripParticipant?.displayName || "Your partner";
@@ -3538,7 +3561,7 @@ function renderProgressRace() {
 
     stripHeader.append(switcher);
     strip.append(stripHeader, dayButtons);
-    if (!showingStepsStrip && challenge && progressSelectedDay) strip.appendChild(summary);
+    if (!showingStepsStrip && !showingDailyGoal && challenge && progressSelectedDay) strip.appendChild(summary);
     progressRaceContainer.appendChild(strip);
 
     if (!challenge || !viewer || !challenge.requirements?.length) {
@@ -3594,10 +3617,14 @@ function renderProgressRace() {
     progressRaceContainer.appendChild(selector);
 
     summaryCard.className = "progress-goal-summary";
-    summaryCard.innerHTML = `<p>${selectedStripRequirement ? getRequirementText(selectedStripRequirement) : "Requirement"}</p><strong>${value.completed.toLocaleString()} / ${value.target.toLocaleString()}${selectedStripRequirement?.unit ? ` ${selectedStripRequirement.unit}` : ""}</strong><span>${remaining === 0 ? "Goal complete." : `${remaining.toLocaleString()} ${selectedStripRequirement?.unit || requirementCopy(selectedStripRequirement?.type || selectedType, remaining)} to the finish.`}</span>`;
+    const summaryTitle = document.createElement("p"), summaryValue = document.createElement("strong"), summaryRemaining = document.createElement("span");
+    summaryTitle.textContent = selectedStripRequirement ? getDetailedRequirementLabel(selectedStripRequirement) : "Requirement";
+    summaryValue.textContent = `${value.completed.toLocaleString()} / ${value.target.toLocaleString()}${selectedStripRequirement?.unit ? ` ${selectedStripRequirement.unit}` : ""}`;
+    summaryRemaining.textContent = remaining === 0 ? "Goal complete." : `${remaining.toLocaleString()} ${selectedStripRequirement?.unit || requirementCopy(selectedStripRequirement?.type || selectedType, remaining)} to the finish.`;
+    summaryCard.append(summaryTitle, summaryValue, summaryRemaining);
     progressRaceContainer.appendChild(summaryCard);
     // Once a goal drops off Today, keep its total reachable for corrections.
-    if (selectedStripRequirement?.type === "custom" && selectedParticipant?.userId === viewerId && remaining === 0) {
+    if (selectedStripRequirement?.type === "custom" && !showingDailyGoal && selectedParticipant?.userId === viewerId && remaining === 0) {
         const manage = document.createElement("button");
         manage.type = "button"; manage.className = "progress-custom-log"; manage.textContent = "Update progress";
         manage.addEventListener("click", () => openCustomGoalTotal(selectedStripRequirement, challenge));
@@ -3771,8 +3798,11 @@ function renderHomeToday() {
     if (steps && stepPacing && Number(stepPacing.weeklyTotal) < Number(stepPacing.target)) { const remaining = Math.max(0, Number(stepPacing.suggestedSteps) - Number(stepPacing.total || 0)); tasks.push({ key: "steps", label: remaining ? `Walk ${remaining.toLocaleString()} steps` : "Today’s step pace reached", done: remaining === 0, open: remaining === 0 ? "Today’s step pace reached" : "Update step tracker", actionLabel: "Update steps", action: () => openDailyStepsForDate(today) }); }
     for (const customRequirement of ownWeekly?.requirements?.filter(item => item.type === "custom" && Number(item.rawCompleted ?? item.completed ?? 0) < Number(item.targetAmount)) || []) {
         const name = customRequirement.customName?.trim();
-        const actionLabel = `Update ${name || "your goal"}`;
-        tasks.push({ key: `custom-${customRequirement.id}`, label: name ? `Work towards goal of ${name}` : "Work towards your goal", done: false, open: actionLabel, actionLabel, action: () => openCustomGoalTotal(customRequirement, activeWeekly) });
+        const daily = customRequirement.trackingMethod === "daily";
+        const todayState = daily && customRequirement.customDays?.find(day => day.date === today);
+        if (daily && !todayState?.eligible) continue;
+        const actionLabel = daily ? "Mark daily goal complete" : `Update ${name || "your goal"}`;
+        tasks.push({ key: `custom-${customRequirement.id}`, label: name ? `Work towards goal of ${name}` : "Work towards your goal", done: Boolean(todayState?.completed), open: todayState?.completed ? "Completed today" : daily ? window.GymPactCustomGoalTotal.description(customRequirement) : actionLabel, actionLabel, action: () => openCustomGoalTotal(customRequirement, activeWeekly) });
     }
     homeTodaySection.hidden = tasks.length === 0 || activeDashboardTab !== "overview" || homeMonthPactDetailOpen || pactProgressDetailsOpen;
     homeTodayCount.textContent = `${tasks.filter(task => task.done).length} of ${tasks.length}`;
