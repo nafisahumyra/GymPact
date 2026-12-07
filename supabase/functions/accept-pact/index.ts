@@ -73,7 +73,7 @@ serve(async (request) => {
     const admin = getAdminClient();
     const { data: pendingPact, error: pactError } = await admin
       .from("pacts")
-      .select("id, created_by, start_date, end_date, pact_participants(user_id), pact_requirements(custom_tracking_method,target_amount)")
+      .select("id, created_by, start_date, end_date, pact_participants(user_id), pact_requirements!pact_requirements_pact_id_fkey(custom_tracking_method,target_amount)")
       .eq("id", pactId)
       .eq("data_environment", environment)
       .eq("status", "pending")
