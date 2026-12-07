@@ -3802,10 +3802,10 @@ function renderHomeToday() {
         const daily = customRequirement.trackingMethod === "daily";
         const todayState = daily && customRequirement.customDays?.find(day => day.date === today);
         if (daily && !todayState?.eligible) continue;
-        const actionLabel = daily ? "Mark daily goal complete" : `Update ${name || "your goal"}`;
+        const actionLabel = `Log ${name || "your goal"}`;
         const label = window.GymPactCustomGoalTotal.cumulativeTodayLabel(customRequirement, activeWeekly)
             ?? (name ? `Work towards goal of ${name}` : "Work towards your goal");
-        tasks.push({ key: `custom-${customRequirement.id}`, label, done: Boolean(todayState?.completed), open: todayState?.completed ? "Completed today" : daily ? window.GymPactCustomGoalTotal.description(customRequirement) : actionLabel, actionLabel, action: () => openCustomGoalTotal(customRequirement, activeWeekly) });
+        tasks.push({ key: `custom-${customRequirement.id}`, label, done: Boolean(todayState?.completed), open: todayState?.completed ? "Completed today" : actionLabel, actionLabel, action: () => openCustomGoalTotal(customRequirement, activeWeekly) });
     }
     homeTodaySection.hidden = tasks.length === 0 || activeDashboardTab !== "overview" || homeMonthPactDetailOpen || pactProgressDetailsOpen;
     homeTodayCount.textContent = `${tasks.filter(task => task.done).length} of ${tasks.length}`;
