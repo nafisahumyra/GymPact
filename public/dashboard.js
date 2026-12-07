@@ -1460,8 +1460,9 @@ function appendRequirementTarget(container, requirement, timeframe) {
 
     row.classList.add("pact-requirement", "pact-requirement-target");
     label.classList.add("pact-requirement-label");
-    text.textContent = getDetailedRequirementLabel(requirement);
-    target.textContent = `${requirement.targetAmount.toLocaleString()}${requirement.unit ? ` ${requirement.unit}` : ""} / ${timeframe}`;
+    const { definition, unit } = window.GymPactCustomGoalTotal.pendingRequirementPresentation(requirement);
+    text.textContent = [getRequirementLabel(requirement), definition].filter(Boolean).join(" · ");
+    target.textContent = `${requirement.targetAmount.toLocaleString()}${unit ? ` ${unit}` : ""} / ${timeframe}`;
     label.append(text, target);
     row.appendChild(label);
     container.appendChild(row);

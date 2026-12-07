@@ -53,9 +53,10 @@
                 add("value", value(to));
             } else add("value", value(to));
             add("metric-name", requirement.type === "custom" ? requirement.customName || "Custom goal" : names[requirement.type] || requirement.type);
-            const unit = requirement.type === "custom" ? requirement.unit : units[requirement.type] || requirement.unit;
+            const presentation = window.GymPactCustomGoalTotal.pendingRequirementPresentation(requirement);
+            const unit = requirement.type === "custom" ? presentation.unit : units[requirement.type] || requirement.unit;
             add("per", unit ? `${unit}/week` : "/ week");
-            const definition = window.GymPactCustomGoalTotal?.description(requirement);
+            const { definition } = presentation;
             if (definition) add("per", definition);
             metricGrid.appendChild(metric);
         }

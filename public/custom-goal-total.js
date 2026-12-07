@@ -42,6 +42,13 @@
         if (goal?.trackingMethod === "weekly") return "Throughout the week";
         return "";
     }
+    function pendingRequirementPresentation(requirement) {
+        const daily = requirement.type === "custom" && requirement.trackingMethod === "daily";
+        return {
+            definition: daily ? dailyDefinition(requirement) : description(requirement),
+            unit: daily ? "" : requirement.unit,
+        };
+    }
     function dayStrip(goal, { onDay } = {}) {
         const strip = document.createElement("div");
         strip.className = "custom-goal-days";
@@ -232,5 +239,5 @@
     }
 
     const save = (client, params) => request(client, { ...params, action: "set-total" });
-    window.GymPactCustomGoalTotal = { open, openTracking, request, save, dayStrip, description, dailyDefinition, eligibleDays, dailyEstimate, cumulativeTodayLabel, localDate };
+    window.GymPactCustomGoalTotal = { open, openTracking, request, save, dayStrip, description, dailyDefinition, pendingRequirementPresentation, eligibleDays, dailyEstimate, cumulativeTodayLabel, localDate };
 })();
