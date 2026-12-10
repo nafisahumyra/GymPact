@@ -278,9 +278,25 @@ function openDevStepDay(localDate) {
   const min = activeDay > (weekStart || "") ? activeDay : weekStart || "";
   openDialog(`<form class="preview-modal" id="preview-daily-steps-form"><div class="preview-modal-head"><h3>Update daily steps</h3><button type="button" data-close-dialog>Cancel</button></div><label>Date<input required name="date" min="${escapeHtml(min)}" max="${escapeHtml(max)}" value="${escapeHtml(date)}" type="date"></label><label>Total steps for this day<input required name="steps" inputmode="numeric" min="0" step="1" type="number"></label><p class="preview-form-error" aria-live="polite"></p><div class="preview-modal-actions"><button type="button" data-close-dialog>Cancel</button><button class="preview-primary" type="submit">Save daily total</button></div></form>`);
   const form = $("#preview-daily-steps-form"); const error = form.querySelector(".preview-form-error");
-  const load = async () => { const result = await GymPactSupabase.getClient().functions.invoke("daily-steps", { body: { action: "get", sessionToken: token, userId: athleteId, localDate: form.elements.date.value, dataEnvironment } }); if (result.error || result.data?.error) { error.textContent = result.data?.error || "Couldn’t load this day."; return; } form.elements.steps.value = result.data.total ?? 0; error.textContent = ""; };
+  const input = form.elements.steps;
+  input.placeholder = "e.g. 10000";
+  let loadVersion = 0, edited = false;
+  input.addEventListener("input", () => { edited = true; });
+  const load = async () => {
+    const version = ++loadVersion, localDate = form.elements.date.value;
+    input.value = "";
+    edited = false;
+    error.textContent = "";
+    delete form.dataset.confirmLegacy;
+    if (!localDate) return;
+    const result = await GymPactSupabase.getClient().functions.invoke("daily-steps", { body: { action: "get", sessionToken: token, userId: athleteId, localDate, dataEnvironment } });
+    if (version !== loadVersion || edited || !form.isConnected) return;
+    if (result.error || !result.data || result.data.error) { error.textContent = result.data?.error || "Couldn’t load this day."; return; }
+    const { total, hasExplicitTotal } = result.data;
+    input.value = hasExplicitTotal || Number(total) > 0 ? String(total) : "";
+  };
   form.elements.date.addEventListener("change", load); load();
-  form.addEventListener("submit", async event => { event.preventDefault(); const steps = Number(form.elements.steps.value); if (!Number.isInteger(steps) || steps < 0) { error.textContent = "Enter a whole-number daily total of zero or more."; return; } const result = await GymPactSupabase.getClient().functions.invoke("daily-steps", { body: { action: "save", sessionToken: token, userId: athleteId, localDate: form.elements.date.value, steps, dataEnvironment, confirmReplaceLegacy: form.dataset.confirmLegacy === "true" } }); if (result.data?.requiresConfirmation) { form.dataset.confirmLegacy = "true"; error.textContent = `${result.data.error} Save again to confirm.`; return; } if (result.error || result.data?.error) { error.textContent = result.data?.error || "Couldn’t save daily steps."; return; } closeActionDialog(); await loadPreview(); showTab("progress"); });
+  form.addEventListener("submit", async event => { event.preventDefault(); const amount = input.value.trim(); const steps = Number(amount); if (!amount || !Number.isInteger(steps) || steps < 0) { error.textContent = "Enter a whole-number daily total of zero or more."; return; } const result = await GymPactSupabase.getClient().functions.invoke("daily-steps", { body: { action: "save", sessionToken: token, userId: athleteId, localDate: form.elements.date.value, steps, dataEnvironment, confirmReplaceLegacy: form.dataset.confirmLegacy === "true" } }); if (result.data?.requiresConfirmation) { form.dataset.confirmLegacy = "true"; error.textContent = `${result.data.error} Save again to confirm.`; return; } if (result.error || result.data?.error) { error.textContent = result.data?.error || "Couldn’t save daily steps."; return; } closeActionDialog(); await loadPreview(); showTab("progress"); });
 }
 function openDevCustomGoalTotal(requirement, selectedDate) {
   const pact = state.pact;

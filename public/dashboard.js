@@ -5189,6 +5189,7 @@ function openExerciseSetModal(exerciseName) {
     exerciseSetTitleSuffix.textContent = isDailySteps ? "" : " set";
     exerciseSetLabel.textContent = isDailySteps ? "Total steps for this day" : "Reps in this set";
     exerciseSetReps.placeholder = isDailySteps ? "e.g. 10000" : "e.g. 12";
+    exerciseSetReps.min = isDailySteps ? "0" : "1";
     saveExerciseSetButton.textContent = isDailySteps ? "Save daily total" : "Log set";
     dailyDate.hidden = !isDailySteps;
     dailyDateLabel.hidden = !isDailySteps;
@@ -5206,6 +5207,7 @@ function openExerciseSetModal(exerciseName) {
         exerciseSetReps.dataset.userEdited = "false";
         exerciseSetReps.oninput = () => { exerciseSetReps.dataset.userEdited = "true"; };
         dailyDate.onchange = () => {
+            exerciseSetReps.value = "";
             exerciseSetReps.dataset.userEdited = "false";
             loadDailyStepTotal(dailyDate.value, ++dailyStepsLoadVersion);
         };
@@ -5227,9 +5229,11 @@ async function loadDailyStepTotal(localDate, loadVersion = dailyStepsLoadVersion
         const { data, error } = await GymPactSupabase.getClient().functions.invoke("daily-steps", { body: { action: "get", sessionToken, userId: athleteId, localDate } });
         if (error || data?.error) throw error || new Error(data.error);
         if (loadVersion !== dailyStepsLoadVersion || document.getElementById("daily-step-date").value !== localDate || exerciseSetReps.dataset.userEdited === "true") return;
-        exerciseSetReps.value = Number(data.total || 0);
+        exerciseSetReps.value = data.hasExplicitTotal || Number(data.total) > 0 ? String(data.total) : "";
         setExerciseFormError(exerciseSetError);
-    } catch { setExerciseFormError(exerciseSetError, "We couldn't load this day's steps. Please try again."); }
+    } catch {
+        if (loadVersion === dailyStepsLoadVersion) setExerciseFormError(exerciseSetError, "We couldn't load this day's steps. Please try again.");
+    }
 }
 
 
@@ -5410,11 +5414,12 @@ cancelExerciseSetButton.addEventListener("click", () => {
 
 saveExerciseSetButton.addEventListener("click", async () => {
 
-    const reps = Number(exerciseSetReps.value);
+    const enteredAmount = exerciseSetReps.value.trim();
+    const reps = Number(enteredAmount);
     const sessionToken = sessionStorage.getItem("gymPactSessionToken");
     const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
 
-    if (!Number.isInteger(reps) || (pendingTrackedExercise === "Steps" ? reps < 0 : reps <= 0)) {
+    if (!enteredAmount || !Number.isInteger(reps) || (pendingTrackedExercise === "Steps" ? reps < 0 : reps <= 0)) {
 
         setExerciseFormError(
             exerciseSetError,
