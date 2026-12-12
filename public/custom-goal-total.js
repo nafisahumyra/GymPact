@@ -146,7 +146,9 @@
         const cancelEdit = q("[data-cancel-edit]");
         let state, date, editId = null, busy = false;
         q("h2").textContent = goal.customName || "Custom goal";
-        q("[data-target]").textContent = daily ? description(goal) : `Target: ${number(goal.targetAmount)} ${goal.unit} this week`;
+        const target = q("[data-target]");
+        target.textContent = daily ? dailyDefinition(goal) : `Target: ${number(goal.targetAmount)} ${goal.unit} this week`;
+        target.hidden = !target.textContent;
         q("[data-amount]").hidden = daily;
         amount.required = !daily;
         if (!daily && goal.unit) q("[data-amount]").firstChild.textContent = `Amount (${goal.unit})`;
