@@ -38,7 +38,7 @@
             ? `${number(goal.dailyAmount)} ${goal.dailyUnit} / day` : "";
     }
     function description(goal) {
-        if (goal?.trackingMethod === "daily") return dailyDefinition(goal) || "Once per completed day";
+        if (goal?.trackingMethod === "daily") return dailyDefinition(goal);
         if (goal?.trackingMethod === "weekly") return "Throughout the week";
         return "";
     }
