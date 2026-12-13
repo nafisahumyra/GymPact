@@ -26,7 +26,6 @@
 .custom-goal-definition { display:block; margin:4px 0 8px; color:#a9bd9d; font-size:12px; overflow-wrap:anywhere; }
 .custom-goal-total.gp-daylog { width:min(calc(100% - 32px),440px); max-width:none; padding:22px; border:1px solid #3c5136; border-radius:23px; background:#1a2c1f; color:#edf3e6; line-height:normal; }
 .gp-daylog * { box-sizing:border-box; }
-.gp-daylog .daylog-handle { height:4px; width:35px; background:#65785e; border-radius:4px; margin:0 auto 21px; }
 .gp-daylog .daylog-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .gp-daylog h2 { font-size:23px; font-weight:600; letter-spacing:-.5px; margin:0; }
 .gp-daylog .daylog-close { min-height:0; border:0; background:transparent; color:#b6c9ab; padding:5px; font:400 23px/1 Inter,sans-serif; }

@@ -132,8 +132,7 @@
         const dialog = document.createElement("dialog");
         dialog.className = "custom-goal-total gp-daylog";
         dialog.setAttribute("aria-labelledby", "custom-tracking-title");
-        dialog.innerHTML = `<div class="daylog-handle" aria-hidden="true"></div>
-            <header class="daylog-top"><h2 id="custom-tracking-title"></h2>
+        dialog.innerHTML = `<header class="daylog-top"><h2 id="custom-tracking-title"></h2>
                 <button class="daylog-close" type="button" aria-label="Close">×</button></header>
             <p class="daylog-range"></p><p class="daylog-definition" hidden></p>
             <div class="daylog-content" hidden>
