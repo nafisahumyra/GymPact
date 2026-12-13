@@ -128,9 +128,129 @@
         dialog.showModal();
     }
 
-    function openTracking(goal, { request, refresh, selectedDate }) {
+    function openDailyTracking(goal, { request, refresh, selectedDate, pact }) {
+        const dialog = document.createElement("dialog");
+        dialog.className = "custom-goal-total gp-daylog";
+        dialog.setAttribute("aria-labelledby", "custom-tracking-title");
+        dialog.innerHTML = `<div class="daylog-handle" aria-hidden="true"></div>
+            <header class="daylog-top"><h2 id="custom-tracking-title"></h2>
+                <button class="daylog-close" type="button" aria-label="Close">×</button></header>
+            <p class="daylog-range"></p><p class="daylog-definition" hidden></p>
+            <div class="daylog-content" hidden>
+                <div class="daylog-progress" aria-live="polite"><span class="daylog-total"></span><span class="daylog-of"></span></div>
+                <div class="daylog-track" role="progressbar" aria-label="Completed days" aria-valuemin="0"><div></div></div>
+                <div class="daylog-week" role="group" aria-label="Select a day"></div>
+                <div class="daylog-detail"><button class="daylog-action" type="button"></button></div>
+            </div><p data-status role="status">Loading progress…</p><p data-error role="alert"></p>`;
+        const q = selector => dialog.querySelector(selector);
+        const close = q(".daylog-close"), content = q(".daylog-content"), strip = q(".daylog-week");
+        const action = q(".daylog-action"), detail = q(".daylog-detail"), track = q(".daylog-track");
+        const error = q("[data-error]"), status = q("[data-status]");
+        const target = Number(goal.targetAmount);
+        const asDate = day => new Date(`${day}T12:00:00Z`);
+        const shortDate = day => asDate(day).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", day: "numeric" });
+        let state, selected = selectedDate, busy = false;
+        q("h2").textContent = goal.customName || "Custom goal";
+        q(".daylog-range").textContent = `${shortDate(pact.startDate)} – ${shortDate(pact.endDate)}`;
+        const definition = q(".daylog-definition");
+        definition.textContent = dailyDefinition(goal);
+        definition.hidden = !definition.textContent;
+        const isOpen = () => localDate() <= pact.endDate;
+        const canSelect = day => Boolean(state?.eligibleDates.includes(day) && day <= state.today);
+        const completed = day => state.entries.some(entry => entry.local_date === day);
+
+        function render(focusDate) {
+            const saved = new Set(state.entries.map(entry => entry.local_date));
+            if (!canSelect(selected)) selected = canSelect(state.today)
+                ? state.today : state.eligibleDates.filter(canSelect).at(-1);
+            q(".daylog-total").textContent = number(saved.size);
+            q(".daylog-of").textContent = `/ ${number(target)} days completed`;
+            track.setAttribute("aria-valuemax", String(target));
+            track.setAttribute("aria-valuenow", String(Math.min(saved.size, target)));
+            track.setAttribute("aria-valuetext", `${saved.size} of ${target} days completed`);
+            track.firstElementChild.style.width = `${Math.min(100, saved.size / target * 100)}%`;
+            strip.style.setProperty("--day-count", Math.max(1, state.eligibleDates.length));
+            strip.replaceChildren();
+            for (const date of state.eligibleDates) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "daylog-day";
+                button.disabled = !canSelect(date);
+                const done = saved.has(date), today = date === state.today;
+                button.setAttribute("aria-pressed", String(date === selected));
+                button.setAttribute("aria-label", `${shortDate(date)}${today ? ", today" : ""}${done ? ", completed" : ""}`);
+                if (today) button.setAttribute("aria-current", "date");
+                const weekday = document.createElement("span"), circle = document.createElement("span"), todayLabel = document.createElement("span");
+                weekday.className = "daylog-weekday";
+                weekday.textContent = asDate(date).toLocaleDateString(undefined, { timeZone: "UTC", weekday: "narrow" });
+                circle.className = "daylog-circle";
+                if (done) {
+                    button.classList.add("is-done");
+                    circle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>';
+                } else circle.textContent = asDate(date).getUTCDate();
+                todayLabel.className = "daylog-today";
+                if (today) todayLabel.textContent = "Today";
+                button.append(weekday, circle, todayLabel);
+                button.addEventListener("click", () => {
+                    if (busy || !canSelect(date)) return;
+                    selected = date;
+                    render(date);
+                });
+                strip.append(button);
+                if (focusDate === date) button.focus({ preventScroll: true });
+            }
+            const done = selected && completed(selected);
+            action.textContent = done ? "Undo" : "Mark complete";
+            action.classList.toggle("is-undo", Boolean(done));
+            detail.hidden = !selected || !isOpen();
+            content.hidden = false;
+        }
+
+        async function update(payload) {
+            if (busy) return;
+            busy = true;
+            action.disabled = close.disabled = true;
+            content.setAttribute("aria-busy", "true");
+            error.textContent = "";
+            try {
+                state = await request(payload);
+                render();
+                if (payload.action !== "list") {
+                    try { await refresh(); }
+                    catch { error.textContent = "Progress saved. Refresh GymPact to see the latest total."; }
+                }
+            } catch (failure) {
+                error.textContent = failure.message || "Couldn’t update progress.";
+                if (payload.action !== "list") {
+                    // A write may have succeeded even if its response was interrupted.
+                    try { state = await request({ action: "list" }); render(); }
+                    catch { state = null; content.hidden = true; }
+                    if (state) await Promise.resolve().then(refresh).catch(() => {});
+                }
+                return;
+            } finally {
+                busy = false;
+                action.disabled = close.disabled = false;
+                content.removeAttribute("aria-busy");
+                status.textContent = "";
+            }
+        }
+        action.addEventListener("click", () => {
+            if (busy || !canSelect(selected)) return;
+            if (!isOpen()) { detail.hidden = true; return; }
+            update({ action: completed(selected) ? "undo" : "mark", date: selected });
+        });
+        close.addEventListener("click", () => dialog.close());
+        dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
+        dialog.addEventListener("close", () => dialog.remove(), { once: true });
+        document.body.appendChild(dialog);
+        dialog.showModal();
+        update({ action: "list" });
+    }
+
+    function openTracking(goal, { request, refresh, selectedDate, pact }) {
         if (document.querySelector(".custom-goal-total")) return;
-        const daily = goal.trackingMethod === "daily";
+        if (goal.trackingMethod === "daily") return openDailyTracking(goal, { request, refresh, selectedDate, pact });
         const dialog = document.createElement("dialog");
         dialog.className = "custom-goal-total";
         dialog.setAttribute("aria-labelledby", "custom-tracking-title");
@@ -147,11 +267,8 @@
         let state, date, editId = null, busy = false;
         q("h2").textContent = goal.customName || "Custom goal";
         const target = q("[data-target]");
-        target.textContent = daily ? dailyDefinition(goal) : `Target: ${number(goal.targetAmount)} ${goal.unit} this week`;
-        target.hidden = !target.textContent;
-        q("[data-amount]").hidden = daily;
-        amount.required = !daily;
-        if (!daily && goal.unit) q("[data-amount]").firstChild.textContent = `Amount (${goal.unit})`;
+        target.textContent = `Target: ${number(goal.targetAmount)} ${goal.unit} this week`;
+        if (goal.unit) q("[data-amount]").firstChild.textContent = `Amount (${goal.unit})`;
         const setBusy = value => {
             busy = value;
             dialog.querySelectorAll("button,input").forEach(control => { control.disabled = value; });
@@ -180,16 +297,15 @@
         const render = () => {
             const entries = state.entries || [];
             const allowed = date <= state.today && state.eligibleDates.includes(date);
-            const completed = daily && entries.some(entry => entry.local_date === date);
-            const progress = daily ? entries.length : entries.reduce((sum, entry) => sum + Number(entry.amount), 0);
+            const progress = entries.reduce((sum, entry) => sum + Number(entry.amount), 0);
             q("[data-progress]").textContent = `${number(progress)} / ${number(goal.targetAmount)} ${goal.unit || ""}`;
             q("[data-local-date]").textContent = new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", day: "numeric" });
-            status.textContent = completed ? "Completed" : !allowed ? "This date isn’t available for logging." : "";
+            status.textContent = !allowed ? "This date isn’t available for logging." : "";
             form.hidden = !(allowed || editId);
-            submit.textContent = daily ? completed ? "Undo" : "Mark complete" : editId ? "Save correction" : "Add progress";
+            submit.textContent = editId ? "Save correction" : "Add progress";
             cancelEdit.hidden = !editId;
             list.replaceChildren();
-            if (!daily && entries.length) {
+            if (entries.length) {
                 const heading = document.createElement("h3");
                 heading.textContent = "Progress entries";
                 list.appendChild(heading);
@@ -214,14 +330,9 @@
         cancelEdit.addEventListener("click", () => { editId = null; amount.value = ""; render(); });
         form.addEventListener("submit", event => {
             event.preventDefault();
-            if (daily) {
-                const completed = state.entries.some(entry => entry.local_date === date);
-                update({ date, action: completed ? "undo" : "mark" });
-            } else {
-                const value = amount.valueAsNumber;
-                if (!Number.isFinite(value) || value <= 0) { error.textContent = "Enter an amount greater than zero."; return; }
-                update(editId ? { action: "update-progress", entryId: editId, amount: value } : { action: "add-progress", date, amount: value });
-            }
+            const value = amount.valueAsNumber;
+            if (!Number.isFinite(value) || value <= 0) { error.textContent = "Enter an amount greater than zero."; return; }
+            update(editId ? { action: "update-progress", entryId: editId, amount: value } : { action: "add-progress", date, amount: value });
         });
         q("[data-close]").addEventListener("click", () => dialog.close());
         dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });

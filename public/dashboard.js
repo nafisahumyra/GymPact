@@ -3262,7 +3262,7 @@ function openCustomGoalTotal(requirement, challenge, selectedDate) {
     const identity = { sessionToken, userId, pactId: challenge.id, requirementId: requirement.id, dataEnvironment: "production" };
     const refresh = () => loadCurrentChallenge({ preserveOnError: true });
     if (requirement.trackingMethod) {
-        custom.openTracking(requirement, { selectedDate, refresh, request: payload => custom.request(GymPactSupabase.getClient(), { ...identity, ...payload }) });
+        custom.openTracking(requirement, { pact: challenge, selectedDate, refresh, request: payload => custom.request(GymPactSupabase.getClient(), { ...identity, ...payload }) });
     } else custom.open(requirement, { save: total => custom.save(GymPactSupabase.getClient(), { ...identity, total }), refresh });
 }
 

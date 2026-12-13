@@ -24,3 +24,29 @@
 .custom-goal-days .custom-goal-day[aria-current="date"] { background:#263c2b; }
 .custom-goal-days .custom-goal-day.is-unavailable { opacity:.55; }
 .custom-goal-definition { display:block; margin:4px 0 8px; color:#a9bd9d; font-size:12px; overflow-wrap:anywhere; }
+.custom-goal-total.gp-daylog { width:min(calc(100% - 32px),440px); max-width:none; padding:22px; border:1px solid #3c5136; border-radius:23px; background:#1a2c1f; color:#edf3e6; line-height:normal; }
+.gp-daylog * { box-sizing:border-box; }
+.gp-daylog .daylog-handle { height:4px; width:35px; background:#65785e; border-radius:4px; margin:0 auto 21px; }
+.gp-daylog .daylog-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.gp-daylog h2 { font-size:23px; font-weight:600; letter-spacing:-.5px; margin:0; }
+.gp-daylog .daylog-close { min-height:0; border:0; background:transparent; color:#b6c9ab; padding:5px; font:400 23px/1 Inter,sans-serif; }
+.gp-daylog .daylog-range { font-size:12px; color:#a1b398; margin:8px 0 23px; }
+.gp-daylog .daylog-range:has(+ .daylog-definition:not([hidden])) { margin-bottom:7px; }
+.gp-daylog .daylog-definition { font-size:12px; color:#a1b398; margin:0 0 23px; overflow-wrap:anywhere; }
+.gp-daylog .daylog-progress { display:flex; align-items:baseline; gap:7px; margin-bottom:10px; }
+.gp-daylog .daylog-total { font-size:22px; font-weight:600; color:#b9e99d; }
+.gp-daylog .daylog-of { font-size:13px; color:#b3c5a8; }
+.gp-daylog .daylog-track { height:5px; border-radius:5px; background:#344b2e; margin-bottom:24px; }
+.gp-daylog .daylog-track > div { height:100%; width:0; background:#a5df7e; border-radius:5px; }
+.gp-daylog .daylog-week { display:grid; grid-template-columns:repeat(var(--day-count,1),minmax(0,1fr)); gap:5px; }
+.gp-daylog .daylog-day { min-width:0; padding:8px 0; background:transparent; border:1px solid transparent; border-radius:11px; color:#a7bb9d; text-align:center; font:400 13px Inter,sans-serif; }
+.gp-daylog .daylog-weekday { display:block; font-size:10px; margin-bottom:8px; }
+.gp-daylog .daylog-circle { display:grid; place-items:center; width:min(32px,100%); aspect-ratio:1; border:1px solid #536b49; border-radius:50%; margin:auto; font-size:12px; color:#dbe7d2; }
+.gp-daylog .daylog-day.is-done .daylog-circle { background:#304e26; color:#b8ed95; border-color:#6f9959; }
+.gp-daylog .daylog-day[aria-pressed="true"] { background:#2a4027; border-color:#87ad6d; }
+.gp-daylog .daylog-circle svg { width:17px; height:17px; }
+.gp-daylog .daylog-day:disabled { opacity:.3; }
+.gp-daylog .daylog-today { display:block; height:10px; margin-top:5px; font-size:8px; color:#b8d6a3; }
+.gp-daylog .daylog-detail { border-top:1px solid #354b2f; margin-top:18px; padding-top:16px; display:flex; align-items:center; justify-content:flex-end; }
+.gp-daylog .daylog-action { min-height:0; border:0; background:#abe780; border-radius:10px; color:#19320f; padding:12px 15px; font:500 13px Inter,sans-serif; white-space:nowrap; }
+.gp-daylog .daylog-action.is-undo { background:transparent; border:1px solid #4c6640; color:#bfd7b0; }

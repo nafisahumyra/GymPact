@@ -304,7 +304,7 @@ function openDevCustomGoalTotal(requirement, selectedDate) {
   const custom = window.GymPactCustomGoalTotal;
   const identity = { sessionToken: token, userId: athleteId, pactId: pact.id, requirementId: requirement.id, dataEnvironment };
   if (requirement.trackingMethod) {
-    custom.openTracking(requirement, { selectedDate, refresh: loadPreview, request: payload => custom.request(GymPactSupabase.getClient(), { ...identity, ...payload }) });
+    custom.openTracking(requirement, { pact, selectedDate, refresh: loadPreview, request: payload => custom.request(GymPactSupabase.getClient(), { ...identity, ...payload }) });
   } else custom.open(requirement, { save: total => custom.save(GymPactSupabase.getClient(), { ...identity, total }), refresh: loadPreview });
 }
 function openDevPartnerStepReadOnly(name, day) { openDialog(`<section class="preview-modal"><div class="preview-modal-head"><h3>${escapeHtml(name)}’s steps</h3><button type="button" data-close-dialog>Close</button></div><p>${escapeHtml(formatDate(day.localDate))}</p><p><strong>${day.total === null ? "No total recorded" : `${Number(day.total).toLocaleString()} steps`}</strong></p><p>Suggested pace: ${Number(day.suggestedSteps || 0).toLocaleString()} steps</p></section>`); }
