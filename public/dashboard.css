@@ -1362,6 +1362,14 @@ body.dashboard-page {
 }
 .modal-content textarea { min-height: 104px; resize: vertical; }
 
+.modal-content #daily-step-date {
+    min-height: 48px;
+    text-align: center;
+}
+.modal-content #daily-step-date::-webkit-date-and-time-value {
+    text-align: center;
+}
+
 .muscle-options {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
