@@ -12,7 +12,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="assets/gp-images/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css?v=native-date-fit-v1">
-    <link rel="stylesheet" href="dashboard.css?v=daily-step-date-fit-v1">
+    <link rel="stylesheet" href="dashboard.css?v=steps-week-logger-v1">
+    <link rel="stylesheet" href="steps-week.css?v=1">
     <link rel="stylesheet" href="custom-goal-total.css?v=daylog-v2">
     <link rel="stylesheet" href="monthly-checkin-calendar.css?v=1">
     <link rel="stylesheet" href="monthly-pact-wizard.css?v=compact-wizard-v2">
@@ -21,7 +22,7 @@
 </head>
 
 
-<body class="dashboard-page" data-protected-page data-protected-script="dashboard.js?v=daylog-v1">
+<body class="dashboard-page" data-protected-page data-protected-script="dashboard.js?v=steps-week-logger-v1">
 
     <div class="dashboard-shell">
 
@@ -574,10 +575,8 @@
 
         <div class="modal-content exercise-modal-content">
 
-            <h2 id="exercise-set-title"><span id="exercise-set-title-prefix">Log </span><span id="set-exercise-name"></span><span id="exercise-set-title-suffix"> set</span></h2>
+            <h2 id="exercise-set-title">Log <span id="set-exercise-name"></span> set</h2>
 
-            <label id="daily-step-date-label" for="daily-step-date" hidden>Date</label>
-            <input id="daily-step-date" type="date" hidden>
             <label id="exercise-set-label" for="exercise-set-reps">Reps in this set</label>
             <input id="exercise-set-reps" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 12">
 
@@ -672,6 +671,7 @@
 <script src="monthly-pact-wizard.js?v=compact-wizard-v2"></script>
     <script src="monthly-checkin-calendar.js?v=1"></script>
     <script src="custom-goal-total.js?v=daylog-v2"></script>
+    <script src="steps-week.js?v=1"></script>
     <script src="weekly-pact-wizard.js?v=weekly-derived-end-v1"></script>
     <script src="weekly-pact-request.js?v=pending-custom-copy-v1"></script>
 <script src="protected-page-guard.js?v=profile-restore-v1"></script>

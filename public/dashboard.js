@@ -55,7 +55,6 @@ let pactProgressHomeScrollTop = 0;
 let pactStepBreakdown = null;
 let pactStepBreakdownPactId = null;
 let pactStepBreakdownRequest = null;
-let dailyStepsLoadVersion = 0;
 let homeTodayStepData = null;
 let homeTodayPopup = null;
 let homeTodayDismissTimer = null;
@@ -151,7 +150,6 @@ const EXERCISE_ICONS = {
     Steps: "assets/gp-images/steps.png"
 };
 let exerciseTrackers = [];
-let activeStepPact = null;
 let exerciseTrackersLoaded = false;
 let pendingExerciseTrackerRemoval = null;
 
@@ -696,7 +694,6 @@ async function loadExerciseTrackers({ preserveOnError = false } = {}) {
 
         }
 
-        activeStepPact = data.stepPact || null;
         // Daily Steps belong to the Pact's authoritative totals, not the
         // retired tracker card.
         exerciseTrackers = sortExerciseTrackers(data.trackers.filter(tracker => tracker.exerciseName !== "Steps"));
@@ -1760,64 +1757,55 @@ function createPactComparisonPerson(requirement, participant, selectedAthleteId,
 
 }
 
-function createPactStepsStrip(participant, requirement, challenge, { placement = "details" } = {}) {
-    const shell = document.createElement("div");
-    shell.className = "pact-steps-strip";
-    shell.classList.toggle("is-week-strip", placement === "week");
-    shell.setAttribute("aria-label", `${participant.userId === sessionStorage.getItem("gymPactSelectedAthleteId") ? "Your" : `${participant.displayName}'s`} daily Steps`);
-    const data = pactStepBreakdown?.people?.find(person => person.userId === participant.userId);
-    if (!data) { shell.setAttribute("aria-busy", "true"); shell.textContent = "Loading daily steps…"; return shell; }
-    const target = Number(requirement.targetAmount) || 0;
-    data.days.forEach(day => {
-        const button = document.createElement("button"); const weekday = document.createElement("span"); const ring = document.createElement("span"); const date = document.createElement("b"); const total = document.createElement("small");
-        const own = participant.userId === sessionStorage.getItem("gymPactSelectedAthleteId");
-        button.type = "button"; button.className = "pact-steps-day"; button.disabled = Boolean(day.isFuture) || day.isEligible === false;
-        if (day.isToday) button.setAttribute("aria-current", "date");
-        weekday.textContent = new Date(`${day.localDate}T12:00:00`).toLocaleDateString(undefined, { weekday: "narrow" });
-        date.textContent = new Date(`${day.localDate}T12:00:00`).getDate();
-        const amount = day.total === null ? 0 : Number(day.total);
-        const formattedTotal = day.total === null ? "—" : amount >= 1000 ? `${(amount / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })}k` : amount.toLocaleString();
-        ring.className = "pact-steps-ring"; ring.style.setProperty("--step-fill", `${day.total === null || day.isFuture ? 0 : Math.min(100, day.suggestedSteps ? (amount / day.suggestedSteps) * 100 : 100)}%`);
-        if (placement === "week") { const amountInside = document.createElement("b"); amountInside.textContent = formattedTotal; ring.appendChild(amountInside); }
-        else ring.appendChild(date);
-        total.textContent = day.total === null ? "—" : amount >= 1000 ? `${(amount / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })}k` : amount.toLocaleString();
-        button.setAttribute("aria-label", `${day.localDate}: ${day.isEligible === false ? "before pact activation" : day.total === null ? "no entry" : `${amount.toLocaleString()} steps`}${day.isToday ? ", today" : ""}`);
-        button.append(weekday, ring);
-        if (placement !== "week") button.appendChild(total);
-        if (!button.disabled) button.addEventListener("click", () => own ? openDailyStepsForDate(day.localDate) : showPartnerStepsReadOnly(participant.displayName, day));
-        shell.appendChild(button);
+function renderWeekSteps(participant, viewerId) {
+    const own = participant.userId === viewerId;
+    const person = pactStepBreakdown?.people?.find(item => item.userId === participant.userId);
+    return window.GymPactStepsWeek.renderStrip(person, {
+        label: own ? "Your daily Steps" : `${participant.displayName}'s daily Steps`,
+        onDay: day => own ? openDailyStepsForDate(day.localDate) : showPartnerStepsReadOnly(participant.displayName, day)
     });
-    if (placement !== "week" && Number(data.total) >= target) {
-        const note = document.createElement("p"); note.className = "pact-steps-guide";
-        note.textContent = "Weekly goal reached";
-        shell.appendChild(note);
-    }
-    return shell;
+}
+
+function showStepsBreakdown(data) {
+    if (currentChallenge?.id !== data.pactId) return;
+    pactStepBreakdownPactId = data.pactId;
+    pactStepBreakdown = data;
+    if (pactProgressDetailsOpen) renderPactProgressDetails(currentChallenge);
+    if (activeDashboardTab === "progress") renderProgressRace();
 }
 
 async function loadPactStepBreakdown(challenge) {
     const token = sessionStorage.getItem("gymPactSessionToken");
     if (!token || !challenge?.id) return;
     if (pactStepBreakdownPactId === challenge.id && pactStepBreakdownRequest) return pactStepBreakdownRequest;
-    const requestedPactId = challenge.id;
-    pactStepBreakdownPactId = requestedPactId;
-    pactStepBreakdownRequest = (async () => {
+    pactStepBreakdownPactId = challenge.id;
+    const request = window.GymPactStepsWeek.load(GymPactSupabase.getClient(), { sessionToken: token, pactId: challenge.id, dataEnvironment: "production" });
+    pactStepBreakdownRequest = request;
     try {
-        const { data, error } = await GymPactSupabase.getClient().functions.invoke("get-step-breakdown", { body: { sessionToken: token, pactId: challenge.id } });
-        if (error || data?.error) throw error || new Error(data.error);
-        if (currentChallenge?.id !== requestedPactId) return;
-        pactStepBreakdown = data;
-        if (pactProgressDetailsOpen) renderPactProgressDetails(currentChallenge);
-        if (activeDashboardTab === "progress") renderProgressRace();
+        const data = await request;
+        if (pactStepBreakdownRequest === request) showStepsBreakdown(data);
     } catch (error) { console.warn("Unable to load daily Steps", error); }
-    })();
-    return pactStepBreakdownRequest;
+    finally { if (pactStepBreakdownRequest === request) pactStepBreakdownRequest = null; }
 }
 
 function openDailyStepsForDate(localDate) {
-    openExerciseSetModal("Steps");
-    const input = document.getElementById("daily-step-date");
-    input.value = localDate; input.dispatchEvent(new Event("change"));
+    const sessionToken = sessionStorage.getItem("gymPactSessionToken");
+    const userId = sessionStorage.getItem("gymPactSelectedAthleteId");
+    const pact = currentChallenge;
+    if (!sessionToken || !userId || pact?.status !== "active" ||
+        !pact.progress?.some(person => person.userId === userId && person.requirements?.some(item => item.type === "steps"))) return;
+    window.GymPactStepsWeek.openLogger({
+        client: GymPactSupabase.getClient(),
+        identity: { sessionToken, userId, pactId: pact.id, dataEnvironment: "production" },
+        endDate: pact.endDate,
+        today: getCalendarDayInGymPactTimeZone,
+        selectedDate: localDate,
+        onBreakdown: data => { pactStepBreakdownRequest = null; showStepsBreakdown(data); },
+        refresh: async data => {
+            await Promise.all([loadExerciseTrackers({ preserveOnError: true }), loadCurrentChallenge({ preserveOnError: true })]);
+            if (data.justCompleted) showPactCelebration("🎉 Steps goal reached!");
+        },
+    });
 }
 
 function showPartnerStepsReadOnly(name, day) {
@@ -3509,7 +3497,7 @@ function renderProgressRace() {
     });
 
     if (showingStepsStrip) {
-        dayButtons.appendChild(createPactStepsStrip(stripParticipant, selectedStripRequirement, challenge, { placement: "week" }));
+        dayButtons.appendChild(renderWeekSteps(stripParticipant, viewerId));
     } else if (showingDailyGoal) {
         dayButtons.appendChild(window.GymPactCustomGoalTotal.dayStrip(selectedStripRequirement, {
             onDay: selectedParticipant.userId === viewerId ? date => openCustomGoalTotal(selectedStripRequirement, challenge, date) : undefined
@@ -5118,10 +5106,7 @@ const exerciseTargetTitle = document.getElementById("exercise-target-title");
 const exerciseTargetLabel = document.getElementById("exercise-target-label");
 const exerciseTargetReps = document.getElementById("exercise-target-reps");
 const exerciseTargetError = document.getElementById("exercise-target-error");
-const exerciseSetTitlePrefix = document.getElementById("exercise-set-title-prefix");
 const exerciseSetName = document.getElementById("set-exercise-name");
-const exerciseSetTitleSuffix = document.getElementById("exercise-set-title-suffix");
-const exerciseSetLabel = document.getElementById("exercise-set-label");
 const exerciseSetReps = document.getElementById("exercise-set-reps");
 const exerciseSetError = document.getElementById("exercise-set-error");
 const skipExerciseTrackingButton = document.getElementById("skip-exercise-tracking");
@@ -5178,62 +5163,13 @@ function openExerciseTargetModal(
 
 
 function openExerciseSetModal(exerciseName) {
-
+    if (exerciseName === "Steps") return openDailyStepsForDate();
     pendingTrackedExercise = exerciseName;
-    const isDailySteps = exerciseName === "Steps";
-    const dailyDate = document.getElementById("daily-step-date");
-    const dailyDateLabel = document.getElementById("daily-step-date-label");
-
-    exerciseSetName.textContent = isDailySteps ? "Steps" : exerciseName;
-    exerciseSetTitlePrefix.textContent = isDailySteps ? "Update daily " : "Log ";
-    exerciseSetTitleSuffix.textContent = isDailySteps ? "" : " set";
-    exerciseSetLabel.textContent = isDailySteps ? "Total steps for this day" : "Reps in this set";
-    exerciseSetReps.placeholder = isDailySteps ? "e.g. 10000" : "e.g. 12";
-    exerciseSetReps.min = isDailySteps ? "0" : "1";
-    saveExerciseSetButton.textContent = isDailySteps ? "Save daily total" : "Log set";
-    dailyDate.hidden = !isDailySteps;
-    dailyDateLabel.hidden = !isDailySteps;
-    delete saveExerciseSetButton.dataset.confirmLegacy;
+    exerciseSetName.textContent = exerciseName;
     exerciseSetReps.value = "";
-    const loadVersion = ++dailyStepsLoadVersion;
-    if (isDailySteps) {
-        const today = getCalendarDayInGymPactTimeZone();
-        const stepPact = currentChallenge?.requirements?.some(requirement => requirement.type === "steps") ? currentChallenge : activeStepPact;
-        const weekStart = stepPact?.endDate ? addProgressDays(stepPact.startDate, stepPact.endDate)[0] : stepPact?.startDate;
-        const activationDay = stepPact?.activeAt ? getCalendarDayInGymPactTimeZone(stepPact.activeAt) : "";
-        dailyDate.min = activationDay > (weekStart || "") ? activationDay : weekStart || "";
-        dailyDate.max = stepPact?.endDate && stepPact.endDate < today ? stepPact.endDate : today;
-        dailyDate.value = dailyDate.max || today;
-        exerciseSetReps.dataset.userEdited = "false";
-        exerciseSetReps.oninput = () => { exerciseSetReps.dataset.userEdited = "true"; };
-        dailyDate.onchange = () => {
-            exerciseSetReps.value = "";
-            exerciseSetReps.dataset.userEdited = "false";
-            loadDailyStepTotal(dailyDate.value, ++dailyStepsLoadVersion);
-        };
-        loadDailyStepTotal(dailyDate.value, loadVersion);
-    }
-    if (!isDailySteps) exerciseSetReps.value = "";
     setExerciseFormError(exerciseSetError);
     logExerciseSetModal.style.display = "flex";
-
     window.setTimeout(() => exerciseSetReps.focus(), 0);
-
-}
-
-async function loadDailyStepTotal(localDate, loadVersion = dailyStepsLoadVersion) {
-    const sessionToken = sessionStorage.getItem("gymPactSessionToken");
-    const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
-    if (!sessionToken || !athleteId || !localDate) return;
-    try {
-        const { data, error } = await GymPactSupabase.getClient().functions.invoke("daily-steps", { body: { action: "get", sessionToken, userId: athleteId, localDate } });
-        if (error || data?.error) throw error || new Error(data.error);
-        if (loadVersion !== dailyStepsLoadVersion || document.getElementById("daily-step-date").value !== localDate || exerciseSetReps.dataset.userEdited === "true") return;
-        exerciseSetReps.value = data.hasExplicitTotal || Number(data.total) > 0 ? String(data.total) : "";
-        setExerciseFormError(exerciseSetError);
-    } catch {
-        if (loadVersion === dailyStepsLoadVersion) setExerciseFormError(exerciseSetError, "We couldn't load this day's steps. Please try again.");
-    }
 }
 
 
@@ -5419,13 +5355,11 @@ saveExerciseSetButton.addEventListener("click", async () => {
     const sessionToken = sessionStorage.getItem("gymPactSessionToken");
     const athleteId = sessionStorage.getItem("gymPactSelectedAthleteId");
 
-    if (!enteredAmount || !Number.isInteger(reps) || (pendingTrackedExercise === "Steps" ? reps < 0 : reps <= 0)) {
+    if (!enteredAmount || !Number.isInteger(reps) || reps <= 0) {
 
         setExerciseFormError(
             exerciseSetError,
-            pendingTrackedExercise === "Steps"
-                ? "Enter a whole-number daily total of zero or more."
-                : "Enter a whole-number rep count greater than zero."
+            "Enter a whole-number rep count greater than zero."
         );
 
         return;
@@ -5446,13 +5380,10 @@ saveExerciseSetButton.addEventListener("click", async () => {
     try {
 
         const supabase = GymPactSupabase.getClient();
-        const isStepsTracker = pendingTrackedExercise === "Steps";
         const { data, error } = await supabase.functions.invoke(
-            isStepsTracker ? "daily-steps" : "log-exercise-set",
+            "log-exercise-set",
             {
-                body: isStepsTracker
-                    ? { action: "save", sessionToken, userId: athleteId, localDate: document.getElementById("daily-step-date").value, steps: reps }
-                    : { sessionToken, userId: athleteId, exerciseName: pendingTrackedExercise, reps }
+                body: { sessionToken, userId: athleteId, exerciseName: pendingTrackedExercise, reps }
             }
         );
 
@@ -5464,12 +5395,6 @@ saveExerciseSetButton.addEventListener("click", async () => {
         logExerciseSetModal.style.display = "none";
         await loadExerciseTrackers({ preserveOnError: true });
         await loadCurrentChallenge({ preserveOnError: true });
-        if (isStepsTracker && currentChallenge?.id && activeDashboardTab === "progress" && progressSelectedRequirementType === "steps") {
-            pactStepBreakdown = null;
-            pactStepBreakdownPactId = null;
-            pactStepBreakdownRequest = null;
-            await loadPactStepBreakdown(currentChallenge);
-        }
 
         if (data.pactParticipantComplete) {
 
@@ -5484,7 +5409,7 @@ saveExerciseSetButton.addEventListener("click", async () => {
     } catch (error) {
 
         console.error("Unable to log exercise set.", error);
-        setExerciseFormError(exerciseSetError, error?.message || "We couldn't save those daily steps. Please try again.");
+        setExerciseFormError(exerciseSetError, error?.message || "We couldn't log that set. Please try again.");
 
     } finally {
 

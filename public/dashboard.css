@@ -462,11 +462,6 @@ body.dashboard-page {
 .progress-person-switch button.is-active { background: rgba(145, 242, 100, .14); color: var(--green); }
 .progress-day-buttons { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .progress-step-buttons { min-width: 0; }
-.progress-step-buttons .pact-steps-strip { margin-top: 0; }
-.progress-step-buttons .pact-steps-day { gap: 5px; min-height: 57px; padding: 0; border-radius: 10px; }
-.progress-step-buttons .pact-steps-ring { width: 32px; height: 32px; }
-.progress-step-buttons .pact-steps-ring b { max-width: 27px; overflow: hidden; font-size: 9px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.progress-step-buttons .pact-steps-day[aria-current="date"] { background: rgba(145,242,100,.07); }
 .progress-day { display: grid; justify-items: center; gap: 7px; min-height: 57px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: .68rem; font-weight: 800; }
 .progress-day > span:last-child { display: block; width: 27px; height: 27px; border: 2px solid #4a5652; border-radius: 50%; background: rgba(17, 22, 22, .76); }
 .progress-day.is-complete > span:last-child { border-color: var(--green); background: rgba(145, 242, 100, .17); box-shadow: 0 0 0 3px rgba(145,242,100,.08); }
@@ -742,17 +737,6 @@ body.dashboard-page {
 .pact-progress-segments .is-empty { background: #344638; }
 .pact-progress-comparison-bar { height: 7px; overflow: hidden; border-radius: 5px; background: #344638; }
 .pact-progress-comparison-bar > span { display: block; width: 0; height: 100%; border-radius: inherit; background: currentColor; }
-.pact-steps-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 9px; color: #aebfac; font-size: 11px; }
-.pact-steps-strip[aria-busy="true"] { display: block; color: #aebfac; }
-.pact-steps-day { display: grid; justify-items: center; gap: 5px; min-width: 0; padding: 6px 0; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; box-shadow: none; }
-.pact-steps-day[aria-current="date"] { background: #203323; }
-.pact-steps-day:disabled { color: #778777; opacity: 1; }
-.pact-steps-ring { display: grid; position: relative; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: conic-gradient(var(--green) var(--step-fill), #37483a 0); }
-.pact-steps-ring::before { position: absolute; inset: 3px; border-radius: inherit; background: #14231a; content: ""; }
-.pact-steps-day:disabled .pact-steps-ring { background: #2e3e32; }
-.pact-steps-ring b { position: relative; color: #dbe5da; font-size: 10px; font-weight: 400; }
-.pact-steps-day small { max-width: 100%; overflow: hidden; color: #aebfac; font-size: 10px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.pact-steps-guide { grid-column: 1 / -1; margin: 8px 1px 0; color: #aebfac; font-size: 12px; line-height: 1.45; }
 .pact-progress-wager { display: flex; align-items: flex-start; gap: 13px; margin-top: 21px; padding: 16px; border: 1px solid #354b36; border-radius: 15px; background: #1b2a1f; }
 .pact-progress-wager-icon { display: grid; place-items: center; width: 35px; height: 35px; flex: 0 0 35px; border-radius: 11px; }
 .pact-progress-wager.is-reward .pact-progress-wager-icon { color: #eee078; background: #34442b; }
@@ -1361,14 +1345,6 @@ body.dashboard-page {
     outline: none;
 }
 .modal-content textarea { min-height: 104px; resize: vertical; }
-
-.modal-content #daily-step-date {
-    min-height: 48px;
-    text-align: center;
-}
-.modal-content #daily-step-date::-webkit-date-and-time-value {
-    text-align: center;
-}
 
 .muscle-options {
     display: grid;

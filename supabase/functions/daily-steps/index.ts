@@ -21,6 +21,9 @@ serve(async request => {
     const admin = getAdminClient();
     await finalizeDueActivePacts(admin);
     const pact = await getActivePactForAthlete(admin, body.userId, environment);
+    if (body.pactId != null && body.pactId !== pact?.id) {
+      return Response.json({ error: "This Steps goal is no longer open for updates." }, { status: 409, headers: corsHeaders });
+    }
     const tracker = pact ? await ensureStepTrackerForPact(admin, pact.id, body.userId) : null;
     if (!pact || !tracker) return Response.json({ error: "Steps tracking requires an active weekly pact with a Steps requirement." }, { status: 409, headers: corsHeaders });
     if (localDate > getPactLocalDate(new Date()) || !getPactStepDates(pact).eligible.includes(localDate)) return Response.json({ error: "Choose today or an earlier eligible day in this pact week." }, { status: 400, headers: corsHeaders });
@@ -35,6 +38,10 @@ serve(async request => {
     }
     const steps = Number(body.steps);
     if (!Number.isInteger(steps) || steps < 0) return Response.json({ error: "Enter a whole-number daily total of zero or more." }, { status: 400, headers: corsHeaders });
+    // The pact-aware logger supports confirmation; older clients can still save.
+    if (body.pactId != null && existingTotal === undefined && legacyTotal > 0 && body.confirmReplaceLegacy !== true) {
+      return Response.json({ error: "This will replace the workout steps recorded for this day.", requiresConfirmation: true }, { status: 409, headers: corsHeaders });
+    }
     const { error } = await admin.from("daily_step_totals").upsert({
       pact_id: pact.id, user_id: body.userId, local_date: localDate, timezone: "America/New_York", steps,
       data_environment: environment, updated_at: new Date().toISOString(),

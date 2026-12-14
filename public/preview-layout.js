@@ -258,9 +258,11 @@ renderProgress = function () {
   participants.forEach(person => { const button = document.createElement("button"); button.type = "button"; button.textContent = person.userId === athleteId ? "You" : person.displayName; button.classList.toggle("is-active", person.userId === selected.userId); button.setAttribute("aria-pressed", String(person.userId === selected.userId)); button.addEventListener("click", () => { devProgressParticipantId = person.userId; renderProgress(); }); switcher.append(button); });
   const strip = document.createElement("div"); strip.className = "preview-progress-day-strip"; strip.setAttribute("aria-label", requirement?.type === "steps" ? "Daily Steps" : "Workout days");
   if (requirement?.type === "steps") {
-    const stepPerson = state.stepBreakdown?.people?.find(person => person.userId === selected.userId);
-    if (!stepPerson) strip.textContent = "Loading daily steps…";
-    else stepPerson.days.forEach(day => { const button = document.createElement("button"); const weekday = document.createElement("span"); const ring = document.createElement("span"); const value = document.createElement("b"); const amount = day.total === null ? 0 : Number(day.total); const total = day.total === null ? "—" : amount >= 1000 ? `${(amount / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })}k` : amount.toLocaleString(); button.type = "button"; button.className = "preview-progress-step-day"; button.disabled = Boolean(day.isFuture) || day.isEligible === false; if (day.isToday) button.classList.add("is-today"); weekday.textContent = new Date(`${day.localDate}T12:00:00`).toLocaleDateString(undefined, { weekday: "narrow" }); ring.style.setProperty("--step-fill", `${day.total === null || day.isFuture ? 0 : Math.min(100, day.suggestedSteps ? amount / day.suggestedSteps * 100 : 100)}%`); value.textContent = total; ring.appendChild(value); button.setAttribute("aria-label", `${day.localDate}: ${day.isEligible === false ? "before pact activation" : day.total === null ? "no entry" : `${amount.toLocaleString()} steps`}`); button.append(weekday, ring); if (!button.disabled) button.addEventListener("click", () => own ? openDevStepDay(day.localDate) : openDevPartnerStepReadOnly(selected.displayName, day)); strip.append(button); });
+    const stepPerson = state.stepBreakdown?.pactId === pact.id ? state.stepBreakdown.people?.find(person => person.userId === selected.userId) : null;
+    strip.append(window.GymPactStepsWeek.renderStrip(stepPerson, {
+      label: own ? "Your daily Steps" : `${selected.displayName}'s daily Steps`,
+      onDay: day => own ? openDevStepDay(day.localDate) : openDevPartnerStepReadOnly(selected.displayName, day)
+    }));
   } else if (requirement?.trackingMethod === "daily") {
     strip.setAttribute("aria-label", "Daily goal");
     strip.append(window.GymPactCustomGoalTotal.dayStrip(requirement, { onDay: own ? date => openDevCustomGoalTotal(requirement, date) : undefined }));
@@ -272,31 +274,14 @@ renderProgress = function () {
   if (requirement?.type === "custom" && own) { const update = document.createElement("button"); update.type = "button"; update.className = "preview-inline-action"; update.textContent = "Update progress"; update.addEventListener("click", () => openDevCustomGoalTotal(requirement)); container.appendChild(update); }
 };
 function openDevStepDay(localDate) {
-  const pact = state.pact; const today = gymPactDay(new Date()); const max = pact?.endDate && pact.endDate < today ? pact.endDate : today; const date = localDate || max;
-  const weekStart = pact?.endDate ? addDevDays(pact.startDate, pact.endDate)[0] : pact?.startDate;
-  const activeDay = pact?.activeAt ? gymPactDay(pact.activeAt) : "";
-  const min = activeDay > (weekStart || "") ? activeDay : weekStart || "";
-  openDialog(`<form class="preview-modal" id="preview-daily-steps-form"><div class="preview-modal-head"><h3>Update daily steps</h3><button type="button" data-close-dialog>Cancel</button></div><label>Date<input required name="date" min="${escapeHtml(min)}" max="${escapeHtml(max)}" value="${escapeHtml(date)}" type="date"></label><label>Total steps for this day<input required name="steps" inputmode="numeric" min="0" step="1" type="number"></label><p class="preview-form-error" aria-live="polite"></p><div class="preview-modal-actions"><button type="button" data-close-dialog>Cancel</button><button class="preview-primary" type="submit">Save daily total</button></div></form>`);
-  const form = $("#preview-daily-steps-form"); const error = form.querySelector(".preview-form-error");
-  const input = form.elements.steps;
-  input.placeholder = "e.g. 10000";
-  let loadVersion = 0, edited = false;
-  input.addEventListener("input", () => { edited = true; });
-  const load = async () => {
-    const version = ++loadVersion, localDate = form.elements.date.value;
-    input.value = "";
-    edited = false;
-    error.textContent = "";
-    delete form.dataset.confirmLegacy;
-    if (!localDate) return;
-    const result = await GymPactSupabase.getClient().functions.invoke("daily-steps", { body: { action: "get", sessionToken: token, userId: athleteId, localDate, dataEnvironment } });
-    if (version !== loadVersion || edited || !form.isConnected) return;
-    if (result.error || !result.data || result.data.error) { error.textContent = result.data?.error || "Couldn’t load this day."; return; }
-    const { total, hasExplicitTotal } = result.data;
-    input.value = hasExplicitTotal || Number(total) > 0 ? String(total) : "";
-  };
-  form.elements.date.addEventListener("change", load); load();
-  form.addEventListener("submit", async event => { event.preventDefault(); const amount = input.value.trim(); const steps = Number(amount); if (!amount || !Number.isInteger(steps) || steps < 0) { error.textContent = "Enter a whole-number daily total of zero or more."; return; } const result = await GymPactSupabase.getClient().functions.invoke("daily-steps", { body: { action: "save", sessionToken: token, userId: athleteId, localDate: form.elements.date.value, steps, dataEnvironment, confirmReplaceLegacy: form.dataset.confirmLegacy === "true" } }); if (result.data?.requiresConfirmation) { form.dataset.confirmLegacy = "true"; error.textContent = `${result.data.error} Save again to confirm.`; return; } if (result.error || result.data?.error) { error.textContent = result.data?.error || "Couldn’t save daily steps."; return; } closeActionDialog(); await loadPreview(); showTab("progress"); });
+  const pact = state.pact;
+  if (!token || !athleteId || pact?.status !== "active" ||
+      !pact.progress?.some(person => person.userId === athleteId && person.requirements?.some(item => item.type === "steps"))) return;
+  window.GymPactStepsWeek.openLogger({
+    client: GymPactSupabase.getClient(), identity: { sessionToken: token, userId: athleteId, pactId: pact.id, dataEnvironment },
+    endDate: pact.endDate, today: () => gymPactDay(new Date()),
+    selectedDate: localDate, refresh: loadPreviewBase, onBreakdown: showDevStepsBreakdown
+  });
 }
 function openDevCustomGoalTotal(requirement, selectedDate) {
   const pact = state.pact;
@@ -309,4 +294,17 @@ function openDevCustomGoalTotal(requirement, selectedDate) {
 }
 function openDevPartnerStepReadOnly(name, day) { openDialog(`<section class="preview-modal"><div class="preview-modal-head"><h3>${escapeHtml(name)}’s steps</h3><button type="button" data-close-dialog>Close</button></div><p>${escapeHtml(formatDate(day.localDate))}</p><p><strong>${day.total === null ? "No total recorded" : `${Number(day.total).toLocaleString()} steps`}</strong></p><p>Suggested pace: ${Number(day.suggestedSteps || 0).toLocaleString()} steps</p></section>`); }
 const loadPreviewBase = loadPreview;
-loadPreview = async function () { await loadPreviewBase(); if (!state.pact?.id) return; const result = await GymPactSupabase.getClient().functions.invoke("get-step-breakdown", { body: { sessionToken: token, pactId: state.pact.id, dataEnvironment } }); state.stepBreakdown = result.data?.people ? result.data : null; renderProgress(); };
+function showDevStepsBreakdown(data) {
+  if (state.pact?.id !== data.pactId) return;
+  state.stepBreakdown = data;
+  renderProgress();
+}
+loadPreview = async function () {
+  await loadPreviewBase();
+  const pactId = state.pact?.id;
+  if (!pactId || !state.pact.requirements?.some(item => item.type === "steps")) return;
+  try {
+    const data = await window.GymPactStepsWeek.load(GymPactSupabase.getClient(), { sessionToken: token, pactId, dataEnvironment });
+    showDevStepsBreakdown(data);
+  } catch (error) { console.warn("Unable to load daily Steps", error); }
+};
