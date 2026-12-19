@@ -22,8 +22,11 @@ function muscleNames(muscles: unknown): string[] {
 export function classifyWorkoutForPact(
   muscles: unknown,
   requirements: RequirementType[],
+  activities?: unknown,
 ) {
-  const names = muscleNames(muscles);
+  const names = Array.isArray(activities)
+    ? activities.map(activity => activity?.id)
+    : muscleNames(muscles);
   const isHiit = names.includes("hiit");
   const isPushups = names.includes("pushups");
   const isPullups = names.includes("pullups");

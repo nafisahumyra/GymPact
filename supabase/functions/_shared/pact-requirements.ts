@@ -1,5 +1,6 @@
-import { getAdminClient } from "./gympact-session.ts";
+import type { getAdminClient } from "./gympact-session.ts";
 import { classifyWorkoutForPact } from "./pact-workout-classification.ts";
+import { workoutRepetitions } from "./workout-logger.ts";
 
 type AdminClient = ReturnType<typeof getAdminClient>;
 
@@ -176,7 +177,7 @@ export async function getPactRequirementProgress(
   const { start, endExclusive } = getPactWindow(pact);
   const { data: workouts, error } = await admin
     .from("workouts")
-    .select("user_id, muscles, measurements")
+    .select("user_id, muscles, measurements, workout_activities")
     .in("user_id", participants.map(participant => participant.userId))
     .eq("data_environment", pact.data_environment ?? "production")
     .gte("logged_at", start)
@@ -187,12 +188,13 @@ export async function getPactRequirementProgress(
   participants.forEach(participant => totals.set(participant.userId, { workouts: 0, hiit: 0, steps: 0, pushups: 0, pullups: 0 }));
   (workouts ?? []).forEach(workout => {
     const total = totals.get(workout.user_id) ?? { workouts: 0, hiit: 0, steps: 0, pushups: 0, pullups: 0 };
-    const classified = classifyWorkoutForPact(workout.muscles, requirements);
+    const structured = Array.isArray(workout.workout_activities);
+    const classified = classifyWorkoutForPact(workout.muscles, requirements, workout.workout_activities);
     total.workouts += classified.workouts;
     total.hiit += classified.hiit;
-    const reps = repetitionTotal(workout.measurements);
-    total.pushups += classified.pushups ? reps : 0;
-    total.pullups += classified.pullups ? reps : 0;
+    const legacyReps = structured ? 0 : repetitionTotal(workout.measurements);
+    total.pushups += classified.pushups ? (structured ? workoutRepetitions(workout, "pushups") : legacyReps) : 0;
+    total.pullups += classified.pullups ? (structured ? workoutRepetitions(workout, "pullups") : legacyReps) : 0;
     totals.set(workout.user_id, total);
   });
 

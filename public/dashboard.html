@@ -19,10 +19,11 @@
     <link rel="stylesheet" href="monthly-pact-wizard.css?v=compact-wizard-v2">
     <link rel="stylesheet" href="weekly-pact-wizard.css?v=weekly-derived-end-v1">
     <link rel="stylesheet" href="weekly-pact-request.css?v=3">
+    <link rel="stylesheet" href="workout-logger.css?v=1">
 </head>
 
 
-<body class="dashboard-page" data-protected-page data-protected-script="dashboard.js?v=steps-week-logger-v1">
+<body class="dashboard-page" data-protected-page data-protected-script="dashboard.js?v=workout-logger-v1">
 
     <div class="dashboard-shell">
 
@@ -225,108 +226,6 @@
         </nav>
 
         <!-- Workout Modal -->
-
-    <div id="workout-modal" class="modal">
-
-
-        <div class="modal-content">
-
-
-            <h2>Add Workout</h2>
-
-
-            <h3>Muscle Groups <span class="required-marker">*</span></h3>
-
-
-            <div class="muscle-options">
-
-                <button class="muscle-chip" data-muscle="Abs"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/Ab.png" alt=""></span>Abs</button>
-
-                <button class="muscle-chip" data-muscle="Back"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/back.png" alt=""></span>Back</button>
-
-                <button class="muscle-chip" data-muscle="Biceps"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/Bicep.png" alt=""></span>Biceps</button>
-
-                <button class="muscle-chip" data-muscle="Boxing"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/Boxing.png" alt=""></span>Boxing</button>
-
-                <button class="muscle-chip" data-muscle="Cardio"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/Cardio.png" alt=""></span>Cardio</button>
-
-                <button class="muscle-chip" data-muscle="Chest"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/chest.png" alt=""></span>Chest</button>
-
-                <button class="muscle-chip" data-muscle="HIIT"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/HIIT.png" alt=""></span>HIIT</button>
-
-                <button class="muscle-chip" data-muscle="Legs"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/Leg.png" alt=""></span>Legs</button>
-
-                <button class="muscle-chip" data-muscle="Pullups"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/Pullup.png" alt=""></span>Pullups</button>
-
-                <button class="muscle-chip" data-muscle="Pushups"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/pushup.png" alt=""></span>Pushups</button>
-
-                <button class="muscle-chip" data-muscle="Shoulders"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/shoulder.png" alt=""></span>Shoulders</button>
-
-                <button class="muscle-chip" data-muscle="Triceps"><span class="muscle-icon-container"><img class="muscle-icon" src="assets/gp-images/triecep.png" alt=""></span>Triceps</button>
-
-            </div>
-
-
-            <section class="measurements-section" aria-label="Workout measurements">
-
-                <button id="add-measurement" class="add-measurement-button" type="button">
-                    + Add
-                </button>
-
-                <div id="measurement-rows" class="measurement-rows"></div>
-
-            </section>
-
-
-            <label class="proof-upload" for="workout-photo">
-                <span>Proof Photo <span class="required-marker">*</span></span>
-                <strong>⌾&nbsp; Tap to upload photo</strong>
-            </label>
-
-            <input
-                type="file"
-                id="workout-photo"
-                accept="image/*"
-                class="proof-file-input"
-            >
-
-            <img
-                id="workout-photo-preview"
-                class="workout-photo-preview"
-                alt=""
-                hidden
-            >
-
-
-            <label>
-                Notes (optional)
-            </label>
-
-            <textarea
-                id="workout-notes"
-                placeholder="How did it go?"
-            ></textarea>
-
-
-            <div class="modal-buttons">
-
-                <button id="close-workout-modal">
-                    Cancel
-                </button>
-
-
-                <button id="save-workout">
-                    Save Workout
-                </button>
-
-            </div>
-
-
-        </div>
-
-
-    </div>
-
 
     </div>
 
@@ -532,24 +431,6 @@
     </div>
 
 
-    <div id="exercise-tracking-choice-modal" class="modal">
-
-        <div class="modal-content exercise-modal-content">
-
-            <h2 id="exercise-tracking-choice-title">Track this exercise?</h2>
-
-            <p id="tracking-exercise-name"></p>
-
-            <div class="modal-buttons">
-                <button id="skip-exercise-tracking" type="button">No</button>
-                <button id="start-exercise-tracking" type="button">Yes</button>
-            </div>
-
-        </div>
-
-    </div>
-
-
     <div id="exercise-target-modal" class="modal">
 
         <div class="modal-content exercise-modal-content">
@@ -674,6 +555,7 @@
     <script src="steps-week.js?v=1"></script>
     <script src="weekly-pact-wizard.js?v=weekly-derived-end-v1"></script>
     <script src="weekly-pact-request.js?v=pending-custom-copy-v1"></script>
+    <script src="workout-logger.js?v=1"></script>
 <script src="protected-page-guard.js?v=profile-restore-v1"></script>
 
 </body>

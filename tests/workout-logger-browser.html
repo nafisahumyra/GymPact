@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/public/style.css">
+<link rel="stylesheet" href="/public/dashboard.css">
+<link rel="stylesheet" href="/public/workout-logger.css">
+<body class="dashboard-page">
+<button id="launch" type="button">Open logger</button>
+<script src="/public/workout-logger.js"></script>
+<script>
+  window.outcome = null;
+  window.requests = [];
+  sessionStorage.setItem("gymPactSessionToken","fixture-only");
+  window.GymPactSupabase = {getClient:() => ({functions:{invoke:async (name,{body}) => {
+    if (name !== "create-workout") throw new Error("Unexpected request");
+    window.requests.push(body);
+    if (window.requests.length === 1) return {error:new Error("Fixture failure")};
+    return {data:{workout:{id:body.get("requestId")}}};
+  }}})};
+  document.querySelector("#launch").onclick = () => GymPactWorkoutLogger.open({
+    userId:"browser-fixture",environment:"dev",onSave:result => { window.outcome = result.workout.id; }
+  });
+</script>
+</body></html>

@@ -143,7 +143,6 @@ const removeExerciseTrackerModal = document.getElementById("remove-exercise-trac
 const removeExerciseTrackerCopy = document.getElementById("remove-exercise-tracker-copy");
 const keepExerciseTrackerButton = document.getElementById("keep-exercise-tracker");
 const confirmRemoveExerciseTrackerButton = document.getElementById("confirm-remove-exercise-tracker");
-const TRACKED_EXERCISES = ["Pushups", "Pullups"];
 const EXERCISE_ICONS = {
     Pushups: "assets/gp-images/pushup.png",
     Pullups: "assets/gp-images/Pullup.png",
@@ -2565,7 +2564,11 @@ function renderActivityWorkouts() {
                 edit.type = "button";
                 edit.textContent = "Edit";
                 edit.addEventListener("click", () => openWorkoutEditor(workout));
-                menu.appendChild(edit);
+                const remove = document.createElement("button");
+                remove.type = "button";
+                remove.textContent = "Delete workout";
+                remove.addEventListener("click", () => deleteActivityWorkout(workout));
+                menu.append(edit, remove);
                 toggle.addEventListener("click", event => {
 
                     event.stopPropagation();
@@ -2635,9 +2638,12 @@ function renderActivityWorkouts() {
             } else {
 
                 const measurements = getActivityMeasurements(workout);
-                if (measurements.length) card.appendChild(createActivityText("p", "activity-summary", measurements.map(formatActivityMeasurement).join(" · ")));
+                if (measurements.length) card.appendChild(createActivityText("p", "activity-summary",
+                    measurements.map(row => row.activityId
+                        ? GymPactWorkoutLogger.describeMeasurement(row, workout.workout_activities)
+                        : formatActivityMeasurement(row)).join(" · ")));
 
-                const muscles = parseActivityMuscles(workout.muscles);
+                const muscles = GymPactWorkoutLogger.activityLabels(workout, parseActivityMuscles);
                 if (muscles.length) card.appendChild(createActivityText("p", "activity-details", muscles.join(" · ")));
                 if (workout.notes) card.appendChild(createActivityText("p", "activity-notes", workout.notes));
 
@@ -2806,6 +2812,15 @@ function createEditMeasurementRow(measurement) {
 function openWorkoutEditor(workout) {
 
     closeActivityMenus();
+    if (Array.isArray(workout.workout_activities)) {
+        GymPactWorkoutLogger.open({
+            userId: sessionStorage.getItem("gymPactSelectedAthleteId"),
+            workout: {...workout, muscles:parseActivityMuscles(workout.muscles)},
+            localDate: GymPactWorkoutLogger.editDate(workout.logged_at),
+            onSave: refreshAfterWorkoutChange
+        });
+        return;
+    }
     editingWorkout = workout;
     editWorkoutDateTime.value = formatGymPactDateTimeInput(workout.logged_at);
     editWorkoutNotes.value = workout.notes || "";
@@ -3778,7 +3793,7 @@ function renderHomeToday() {
     const ownWeekly = activeWeekly?.progress?.find(person => person.userId === athleteId);
     const workouts = ownWeekly?.requirements?.find(item => item.type === "workouts");
     const workoutToday = (activeWeekly?.workoutDays?.[athleteId] || []).some(item => item.date === today);
-    if (workouts && Number(workouts.completed) < Number(workouts.targetAmount)) tasks.push({ key: "workout", label: "Fit in a workout", done: workoutToday, open: workoutToday ? "Workout logged" : "Log a workout to check this off", actionLabel: "Log workout", action: () => { workoutModal.style.display = "flex"; closeModalButton.focus(); } });
+    if (workouts && Number(workouts.completed) < Number(workouts.targetAmount)) tasks.push({ key: "workout", label: "Fit in a workout", done: workoutToday, open: workoutToday ? "Workout logged" : "Log a workout to check this off", actionLabel: "Log workout", action: () => openWorkoutLogger() });
     const ownMonth = monthlyPact?.status === "active" && monthlyPact.commitments?.find(item => item.userId === athleteId);
     const checkinToday = Boolean(ownMonth && monthlyPact.checkins?.some(item => item.userId === athleteId && item.date === today));
     if (ownMonth && (!ownMonth.completedAt || getCalendarDayInGymPactTimeZone(ownMonth.completedAt) === today)) tasks.push({ key: "month", label: "Work toward your monthly goal", done: Boolean(ownMonth.completedAt) || checkinToday, open: Boolean(ownMonth.completedAt) || checkinToday ? "Check-in submitted" : "Add a check-in to mark this complete", actionLabel: "Add monthly check-in", action: canAddMonthlyJourneyCheckin(athleteId) ? () => { openMonthlyCheckin(today); modal("monthly-checkin-text").focus(); } : null });
@@ -4917,7 +4932,7 @@ document.querySelectorAll("[data-quick-action]").forEach(button => {
         if (action === "exercise") {
 
             closeQuickActionMenu();
-            workoutModal.style.display = "flex";
+            openWorkoutLogger(null, quickActionToggle);
 
         }
         if (action === "tracker") await openQuickExercise();
@@ -5027,79 +5042,9 @@ confirmCancelChallengeButton.addEventListener("click", async () => {
 
 });
 
-const openModalButton =
-    document.getElementById("open-workout-modal");
-
-const closeModalButton =
-    document.getElementById("close-workout-modal");
-
-const workoutModal =
-    document.getElementById("workout-modal");
-
-
-if (openModalButton) {
-
-    openModalButton.addEventListener("click", () => {
-
-        workoutModal.style.display = "flex";
-
-    });
-
-}
-
-if (new URLSearchParams(window.location.search).get("action") === "workout") {
-
-    workoutModal.style.display = "flex";
-
-}
-
-
-closeModalButton.addEventListener("click", () => {
-
-    workoutModal.style.display = "none";
-
-});
-
-workoutModal.addEventListener("click", event => {
-
-    if (event.target === workoutModal) {
-
-        workoutModal.style.display = "none";
-
-    }
-
-});
-
-const muscleChips =
-    document.querySelectorAll(".muscle-chip");
-
-const measurementRows =
-    document.getElementById("measurement-rows");
-
-const addMeasurementButton =
-    document.getElementById("add-measurement");
-
-// New workouts no longer accept Steps as a workout measurement. Existing
-// historical entries remain readable/editable through their stored units.
-const MEASUREMENT_UNITS = ["minutes", "reps", "sets", "miles"];
-
-const workoutPhotoInput =
-    document.getElementById("workout-photo");
-
-const workoutPhotoPreview =
-    document.getElementById("workout-photo-preview");
-
-let selectedPhotoData = "";
-let selectedPhotoDataReady = Promise.resolve("");
+const exerciseTargetModal = document.getElementById("exercise-target-modal");
 const MAX_PHOTO_DIMENSION = 1024;
 const MAX_PHOTO_DATA_LENGTH = 500 * 1024;
-const exerciseTrackingChoiceModal = document.getElementById(
-    "exercise-tracking-choice-modal"
-);
-const exerciseTrackingChoiceTitle = document.getElementById(
-    "exercise-tracking-choice-title"
-);
-const exerciseTargetModal = document.getElementById("exercise-target-modal");
 const logExerciseSetModal = document.getElementById("log-exercise-set-modal");
 const trackingExerciseName = document.getElementById("tracking-exercise-name");
 const exerciseTargetTitle = document.getElementById("exercise-target-title");
@@ -5109,15 +5054,12 @@ const exerciseTargetError = document.getElementById("exercise-target-error");
 const exerciseSetName = document.getElementById("set-exercise-name");
 const exerciseSetReps = document.getElementById("exercise-set-reps");
 const exerciseSetError = document.getElementById("exercise-set-error");
-const skipExerciseTrackingButton = document.getElementById("skip-exercise-tracking");
-const startExerciseTrackingButton = document.getElementById("start-exercise-tracking");
 const cancelExerciseTargetButton = document.getElementById("cancel-exercise-target");
 const saveExerciseTargetButton = document.getElementById("save-exercise-target");
 const cancelExerciseSetButton = document.getElementById("cancel-exercise-set");
 const saveExerciseSetButton = document.getElementById("save-exercise-set");
 let pendingTrackedExercise = null;
 let targetModalResetsProgress = false;
-let returnToDashboardAfterTarget = false;
 
 
 function setExerciseFormError(element, message = "") {
@@ -5128,26 +5070,14 @@ function setExerciseFormError(element, message = "") {
 }
 
 
-function openExerciseTrackingChoice(exerciseName) {
-
-    pendingTrackedExercise = exerciseName;
-    exerciseTrackingChoiceTitle.textContent = "Track this exercise?";
-    trackingExerciseName.textContent = exerciseName;
-    exerciseTrackingChoiceModal.style.display = "flex";
-
-}
-
-
 function openExerciseTargetModal(
     exerciseName,
     target = "",
-    resetsProgress = false,
-    returnToDashboard = false
+    resetsProgress = false
 ) {
 
     pendingTrackedExercise = exerciseName;
     targetModalResetsProgress = resetsProgress;
-    returnToDashboardAfterTarget = returnToDashboard;
     exerciseTargetTitle.textContent = target
         ? `Change ${exerciseName} target`
         : `Set ${exerciseName} target`;
@@ -5230,63 +5160,10 @@ async function resetExerciseTracker(tracker) {
 }
 
 
-function autoFillTrackedWorkout(exerciseName) {
-
-    const tracker = getExerciseTracker(exerciseName);
-
-    if (!tracker || tracker.status !== "completed") {
-
-        return;
-
-    }
-
-    measurementRows.innerHTML = "";
-    addMeasurementRow({ amount: tracker.totalSets, unit: "sets" });
-    addMeasurementRow({ amount: tracker.totalReps, unit: "reps" });
-
-}
-
-
-function openCompletedExerciseWorkout(exerciseName) {
-
-    workoutModal.style.display = "flex";
-
-    const chip = Array.from(muscleChips).find(item => {
-
-        return item.dataset.muscle === exerciseName;
-
-    });
-
-    if (chip) {
-
-        chip.classList.add("selected");
-
-    }
-
-    autoFillTrackedWorkout(exerciseName);
-
-}
-
-
-skipExerciseTrackingButton.addEventListener("click", () => {
-
-    exerciseTrackingChoiceModal.style.display = "none";
-
-});
-
-
 keepExerciseTrackerButton.addEventListener("click", closeRemoveExerciseTrackerModal);
 
 
 confirmRemoveExerciseTrackerButton.addEventListener("click", removeExerciseTracker);
-
-
-startExerciseTrackingButton.addEventListener("click", () => {
-
-    exerciseTrackingChoiceModal.style.display = "none";
-    openExerciseTargetModal(pendingTrackedExercise, "", false, true);
-
-});
 
 
 cancelExerciseTargetButton.addEventListener("click", () => {
@@ -5319,13 +5196,6 @@ saveExerciseTargetButton.addEventListener("click", async () => {
             targetModalResetsProgress
         );
         exerciseTargetModal.style.display = "none";
-
-        if (returnToDashboardAfterTarget) {
-
-            workoutModal.style.display = "none";
-            resetWorkoutForm();
-
-        }
 
     } catch (error) {
 
@@ -5500,384 +5370,37 @@ function prepareWorkoutPhoto(photo) {
 }
 
 
-workoutPhotoInput.addEventListener("change", () => {
-
-    const photo = workoutPhotoInput.files[0];
-
-    selectedPhotoData = "";
-    workoutPhotoPreview.hidden = true;
-    workoutPhotoPreview.removeAttribute("src");
-
-    if (!photo) {
-
-        selectedPhotoDataReady = Promise.resolve("");
-
-        return;
-
-    }
-
-    selectedPhotoDataReady = prepareWorkoutPhoto(photo)
-        .then(photoData => {
-
-            selectedPhotoData = photoData;
-            workoutPhotoPreview.src = selectedPhotoData;
-            workoutPhotoPreview.hidden = false;
-
-            return selectedPhotoData;
-
-        })
-        .catch(() => {
-
-            selectedPhotoData = "";
-
-            return "";
-
-        });
-
-});
-
-
-muscleChips.forEach(chip => {
-
-    chip.addEventListener("click", async () => {
-
-        chip.classList.toggle("selected");
-
-        const exerciseName = chip.dataset.muscle;
-
-        if (!chip.classList.contains("selected")) {
-
-            return;
-
-        }
-
-        const isTrackedExercise = TRACKED_EXERCISES.includes(exerciseName);
-
-        if (!isTrackedExercise) {
-
-            return;
-
-        }
-
-        const tracker = getExerciseTracker(exerciseName);
-
-        if (tracker) {
-
-            autoFillTrackedWorkout(exerciseName);
-
-            return;
-
-        }
-
-        // The decision must feel immediate. A background refresh may still be
-        // in flight, but it must never make the Pushups/Pullups chip inert.
-        openExerciseTrackingChoice(exerciseName);
-
-        if (!exerciseTrackersLoaded) {
-
-            loadExerciseTrackers()
-                .then(() => {
-
-                    const refreshedTracker = getExerciseTracker(exerciseName);
-
-                    if (refreshedTracker) {
-
-                        exerciseTrackingChoiceModal.style.display = "none";
-                        autoFillTrackedWorkout(exerciseName);
-
-                    }
-
-                })
-                .catch(error => {
-
-                    console.error("Unable to check exercise tracking.", error);
-
-                });
-
-        }
-
-
-    });
-
-});
-
-
-function addMeasurementRow(measurement = {}) {
-
-    const row = document.createElement("div");
-    const amount = document.createElement("input");
-    const unit = document.createElement("select");
-    const removeButton = document.createElement("button");
-
-    row.classList.add("measurement-row");
-
-    amount.classList.add("measurement-amount");
-    amount.type = "number";
-    amount.min = "0.01";
-    amount.step = "any";
-    amount.inputMode = "decimal";
-    amount.placeholder = "Amount";
-    amount.value = measurement.amount ?? "";
-    amount.setAttribute("aria-label", "Measurement amount");
-
-    unit.classList.add("measurement-unit");
-    unit.setAttribute("aria-label", "Measurement unit");
-
-    MEASUREMENT_UNITS.forEach(unitName => {
-
-        const option = document.createElement("option");
-
-        option.value = unitName;
-        option.textContent = unitName;
-        option.selected = (measurement.unit || "minutes") === unitName;
-        unit.appendChild(option);
-
-    });
-
-    removeButton.classList.add("remove-measurement-button");
-    removeButton.type = "button";
-    removeButton.textContent = "Remove";
-    removeButton.addEventListener("click", () => {
-
-        row.remove();
-
-    });
-
-    row.append(amount, unit, removeButton);
-    measurementRows.appendChild(row);
-
-}
-
-
-function getMeasurements() {
-
-    const rows = measurementRows.querySelectorAll(".measurement-row");
-    const measurements = [];
-
-    if (rows.length === 0) {
-
-        return { measurements, hasInvalidRows: false };
-
-    }
-
-    for (const row of rows) {
-
-        const amountInput = row.querySelector(".measurement-amount");
-        const unitSelect = row.querySelector(".measurement-unit");
-        const amount = Number(amountInput.value);
-
-        if (
-            !amountInput.value.trim() ||
-            !Number.isFinite(amount) ||
-            amount <= 0 ||
-            !MEASUREMENT_UNITS.includes(unitSelect.value)
-        ) {
-
-            return { measurements: [], hasInvalidRows: true };
-
-        }
-
-        measurements.push({ amount, unit: unitSelect.value });
-
-    }
-
-    return { measurements, hasInvalidRows: false };
-
-}
-
-
-function resetWorkoutForm() {
-
-    measurementRows.innerHTML = "";
-    addMeasurementRow();
-
-    workoutPhotoInput.value = "";
-    selectedPhotoData = "";
-    selectedPhotoDataReady = Promise.resolve("");
-    workoutPhotoPreview.hidden = true;
-    workoutPhotoPreview.removeAttribute("src");
-    document.getElementById("workout-notes").value = "";
-
-    muscleChips.forEach(chip => {
-
-        chip.classList.remove("selected");
-
-    });
-
-}
-
-
-addMeasurementButton.addEventListener("click", () => {
-
-    addMeasurementRow();
-
-});
-
-addMeasurementRow();
-
-const saveWorkoutButton =
-    document.getElementById("save-workout");
-
-
-saveWorkoutButton.addEventListener("click", async () => {
-
-
-    const selectedMuscles = [];
-
-
-    muscleChips.forEach(chip => {
-
-        if (chip.classList.contains("selected")) {
-
-            selectedMuscles.push(chip.dataset.muscle);
-
-        }
-
-    });
-
-
-    const activityName = selectedMuscles.join(" · ");
-
-    const { measurements, hasInvalidRows } = getMeasurements();
-
-
-    const photo =
-        document.getElementById("workout-photo").files[0];
-
-
-    const notes =
-        document.getElementById("workout-notes").value;
-
-
-
-    if (selectedMuscles.length === 0) {
-
-        alert("Please select at least one muscle group.");
-
-        return;
-
-    }
-
-
-    if (hasInvalidRows) {
-
-        alert("Each measurement needs an amount greater than zero.");
-
-        return;
-
-    }
-
-
-    if (measurements.length === 0) {
-
-        alert("Please add at least one measurement.");
-
-        return;
-
-    }
-
-
-    if (!photo) {
-
-        alert("Please upload workout proof.");
-
-        return;
-
-    }
-
-
-    const photoData = await selectedPhotoDataReady;
-
-
-    if (!photoData) {
-
-        alert("We couldn't read that photo. Please choose it again.");
-
-        return;
-
-    }
-
-
-
-    const sessionToken = sessionStorage.getItem("gymPactSessionToken");
-    const selectedAthleteId = sessionStorage.getItem(
-        "gymPactSelectedAthleteId"
-    );
-
-    if (!sessionToken || !selectedAthleteId) {
-
-        alert("Please unlock GymPact and choose your athlete first.");
-
-        return;
-
-    }
-
-    saveWorkoutButton.disabled = true;
-
-    try {
-
-        const photoBlob = await fetch(photoData)
-            .then(response => response.blob());
-        const workoutForm = new FormData();
-
-        workoutForm.append("sessionToken", sessionToken);
-        workoutForm.append("userId", selectedAthleteId);
-        workoutForm.append("muscles", JSON.stringify(selectedMuscles));
-        workoutForm.append("activityName", activityName);
-        workoutForm.append("measurements", JSON.stringify(measurements));
-        workoutForm.append("notes", notes);
-        workoutForm.append("photo", photoBlob, "workout-proof.jpg");
-
-        const supabase = GymPactSupabase.getClient();
-        const { data, error } = await supabase.functions.invoke(
-            "create-workout",
-            { body: workoutForm }
-        );
-
-        if (error) {
-            throw error;
-        }
-
-        await Promise.all([
-            loadDashboardMetrics(),
-            loadCurrentChallenge()
-        ]);
-
-        if (data?.pactParticipantComplete) {
-
-            showPactCompletionCelebration(data.pactId, selectedAthleteId);
-
-        }
-
-    } catch (error) {
-
-        console.error("Unable to log workout.", error);
-        alert("We couldn't save that workout. Please try again.");
-
-        return;
-
-    } finally {
-
-        saveWorkoutButton.disabled = false;
-
-    }
-
-    // close modal
-
-workoutModal.style.display = "none";
-
-
-// reset form
-
-resetWorkoutForm();
-
-
-alert("Workout logged successfully 💪");
-
-
-});
-
 const requestedQuickAction = new URLSearchParams(window.location.search).get("quickAction");
+
+async function refreshAfterWorkoutChange(result) {
+    await Promise.all([loadActivityWorkouts({ reset: true }), loadDashboardMetrics(), loadCurrentChallenge()]);
+    if (result?.pactParticipantComplete) showPactCompletionCelebration(result.pactId, sessionStorage.getItem("gymPactSelectedAthleteId"));
+}
+
+function openWorkoutLogger(initialActivity, returnFocus) {
+    GymPactWorkoutLogger.open({
+        userId: sessionStorage.getItem("gymPactSelectedAthleteId"),
+        initialActivity, returnFocus, onSave: refreshAfterWorkoutChange
+    });
+}
+
+function openCompletedExerciseWorkout(exerciseName) {
+    openWorkoutLogger(exerciseName.toLowerCase());
+}
+
+async function deleteActivityWorkout(workout) {
+    closeActivityMenus();
+    if (!window.confirm("Delete this workout and remove its contribution to any open pact?")) return;
+    try {
+        await GymPactWorkoutLogger.remove(workout,sessionStorage.getItem("gymPactSelectedAthleteId"),"production");
+        activityWorkouts = activityWorkouts.filter(row => row.id !== workout.id);
+        renderActivityWorkouts();
+        await refreshAfterWorkoutChange();
+    } catch (error) { alert(error.message); }
+}
+
+document.getElementById("open-workout-modal")?.addEventListener("click", event => openWorkoutLogger(null,event.currentTarget));
+if (new URLSearchParams(window.location.search).get("action") === "workout") openWorkoutLogger();
 
 if (["exercise", "tracker", "week-pact", "month-pact"].includes(requestedQuickAction)) {
 
@@ -5887,7 +5410,7 @@ if (["exercise", "tracker", "week-pact", "month-pact"].includes(requestedQuickAc
 
     requestAnimationFrame(async () => {
 
-        if (requestedQuickAction === "exercise") workoutModal.style.display = "flex";
+        if (requestedQuickAction === "exercise") openWorkoutLogger();
         if (requestedQuickAction === "tracker") await openQuickExercise();
         if (requestedQuickAction === "week-pact") await startWeeklyPact();
         if (requestedQuickAction === "month-pact") await openQuickMonthlyPact();

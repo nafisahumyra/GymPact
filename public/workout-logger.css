@@ -1,0 +1,109 @@
+.gp-workout-logger {
+  --surface:#19271e; --panel:#233329; --line:#354738; --text:#edf2e8; --muted:#a5b69f;
+  --sub:#a1b39a; --green:#ace78e; --active:#354c30; --active-border:#a8e78c; --dark:#20351e;
+  color-scheme:dark; color:var(--text); font:400 16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  box-sizing:border-box; position:fixed; inset:0; margin:auto; padding:0;
+  width:min(calc(100% - 8px),440px); max-width:none; height:max-content; max-height:min(calc(100dvh - 24px),var(--wl-viewport,100dvh));
+  background:var(--surface); border:1px solid var(--line); border-radius:24px;
+  box-shadow:0 18px 64px #0003; overflow:hidden; container-type:inline-size;
+}
+html:has(.gp-workout-logger[open]) { overflow:hidden; }
+.gp-workout-logger::backdrop { background:#030a05b8; }
+.gp-workout-logger *, .gp-workout-logger *::before, .gp-workout-logger *::after { box-sizing:border-box; }
+.gp-workout-logger [hidden] { display:none!important; }
+.gp-workout-logger .wl-body { --wl-padding:20px; padding:var(--wl-padding); max-height:calc(min(100dvh - 24px,var(--wl-viewport,100dvh)) - 2px); overflow:auto; overscroll-behavior:contain; }
+.gp-workout-logger :is(button,input,select,textarea) { font:inherit; letter-spacing:normal; color:inherit; border-radius:9px; margin:0; box-shadow:none; }
+.gp-workout-logger button { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; text-transform:none; transform:none; }
+.gp-workout-logger button:disabled { cursor:default; opacity:1; }
+.gp-workout-logger .wl-footer, .gp-workout-logger .wl-header { text-align:left; }
+.gp-workout-logger #wl-date { display:block; width:100%; max-width:100%; }
+.gp-workout-logger :is(button,input,select,textarea):focus-visible { outline:2px solid var(--green); outline-offset:3px; }
+.gp-workout-logger .wl-header { display:block; position:sticky; top:calc(-1 * var(--wl-padding)); margin-top:calc(-1 * var(--wl-padding)); padding:var(--wl-padding) 0 15px; background:var(--surface); border-bottom:1px solid var(--line); z-index:2; }
+.gp-workout-logger :is(.wl-row,.wl-header-row) { display:flex; align-items:center; gap:12px; }
+.gp-workout-logger .wl-header-row { gap:10px; }
+.gp-workout-logger .wl-header h1 { flex:1; color:var(--text); font-size:26px; line-height:1.15; letter-spacing:-.65px; margin:0; font-weight:700; }
+.gp-workout-logger .wl-number { font-size:12px; color:var(--muted); white-space:nowrap; }
+.gp-workout-logger .wl-header .wl-ghost { margin-right:-8px; }
+.gp-workout-logger .wl-track { display:flex; gap:7px; margin-top:12px; }
+.gp-workout-logger .wl-track span { height:3px; flex:1; border-radius:3px; background:var(--green); }
+.gp-workout-logger[data-step="1"] .wl-track span:last-child { background:#3c5039; }
+.gp-workout-logger .wl-section { border-top:1px solid var(--line); padding-top:17px; margin-top:17px; }
+.gp-workout-logger [data-panel]>.wl-section:first-child { border-top:0; margin-top:0; padding-top:19px; }
+.gp-workout-logger .wl-section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; }
+.gp-workout-logger h2 { color:var(--text); font-size:15px; font-weight:650; margin:0; line-height:inherit; }
+.gp-workout-logger .wl-help { color:var(--sub); font-size:12px; }
+.gp-workout-logger .wl-grow { flex:1; min-width:0; }
+.gp-workout-logger .wl-icon { display:inline-block; width:20px; height:20px; vertical-align:middle; flex-shrink:0; }
+.gp-workout-logger button .wl-icon { display:block; }
+.gp-workout-logger .wl-small { width:15px; height:15px; }
+.gp-workout-logger .wl-large { width:26px; height:26px; }
+.gp-workout-logger .wl-ghost, .gp-workout-logger .wl-ghost:is(:hover,:active) { border:0; background:transparent; color:var(--muted); padding:8px; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; box-shadow:none; }
+.gp-workout-logger .wl-close { font-size:22px; }
+.gp-workout-logger .wl-muscles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.gp-workout-logger :is(.wl-tile,.wl-chip) { background:var(--panel); border:1px solid #304336; color:#bac9b5; transition:background .16s,border-color .16s; }
+.gp-workout-logger .wl-tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:65px; padding:8px 3px; font-size:12px; white-space:nowrap; }
+.gp-workout-logger .wl-tile .wl-icon { color:#94b486; }
+.gp-workout-logger :is(.wl-tile,.wl-chip)[aria-pressed=true] { background:var(--active); border-color:var(--active-border); color:#d5eec7; }
+.gp-workout-logger .wl-tile[aria-pressed=true] .wl-icon { color:#b9ec9e; }
+.gp-workout-logger .wl-activities-heading { margin:14px 0 8px; }
+.gp-workout-logger :is(.wl-chips,.wl-measures) { display:flex; flex-wrap:wrap; gap:6px; }
+.gp-workout-logger .wl-chip { display:flex; align-items:center; gap:6px; font-size:13px; padding:7px 9px; min-height:40px; max-width:100%; overflow-wrap:anywhere; text-align:left; }
+.gp-workout-logger .wl-chip .wl-icon { color:#a9cf98; width:15px; height:15px; }
+.gp-workout-logger .wl-add { color:#20351e; min-height:40px; padding:0 13px; gap:7px; background:#b0e594; border:1.5px solid #b0e594; border-radius:13px; font-size:13px; font-weight:600; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; }
+.gp-workout-logger .wl-add:hover { background:#bdeb9f; border-color:#bdeb9f; }
+.gp-workout-logger .wl-add .wl-icon { width:18px; height:18px; }
+.gp-workout-logger .wl-selection { margin:9px 0 0; line-height:1.5; }
+.gp-workout-logger .wl-details { display:grid; gap:8px; }
+.gp-workout-logger .wl-detail { padding:9px; background:var(--panel); border-radius:11px; }
+.gp-workout-logger .wl-detail .wl-row { gap:8px; }
+.gp-workout-logger .wl-detail .wl-row+.wl-row { margin-top:7px; }
+.gp-workout-logger :is(input,select,textarea) { min-width:0; background:#15241a; border:1px solid #425744; padding:10px 11px; font-size:16px; }
+.gp-workout-logger select { height:44px; }
+.gp-workout-logger .wl-detail select { max-width:100%; font-size:14px; }
+.gp-workout-logger .wl-detail-name { background:transparent; border-color:transparent; padding-left:3px; }
+.gp-workout-logger .wl-detail input { width:100%; height:42px; font-variant-numeric:tabular-nums; }
+.gp-workout-logger .wl-unit { width:119px; flex:0 0 119px; }
+.gp-workout-logger .wl-fixed-unit { padding-right:9px; font-size:13px; color:#bdd0b4; white-space:nowrap; }
+.gp-workout-logger .wl-session-name { font-size:15px; font-weight:500; color:#e4efd9; line-height:1.5; margin:10px 0 0; overflow-wrap:anywhere; }
+.gp-workout-logger .wl-measures { margin-top:9px; }
+.gp-workout-logger .wl-measures span { padding:5px 8px; background:#293b2c; border-radius:7px; font-size:12px; color:#b7cea9; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.gp-workout-logger .wl-photo-row { display:flex; align-items:center; min-height:82px; border:1px dashed #607557; border-radius:12px; background:#233529; padding-right:6px; }
+.gp-workout-logger .wl-photo-row.wl-attached { border-color:#536c49; }
+.gp-workout-logger .wl-photo, .gp-workout-logger .wl-photo:is(:hover,:active) { display:flex; align-items:center; text-align:left; flex:1; min-width:0; width:auto; background:transparent; border:0; box-shadow:none; padding:11px 12px; min-height:80px; gap:12px; }
+.gp-workout-logger :is(.wl-photo-icon,.wl-photo img) { width:52px; height:52px; flex:none; }
+.gp-workout-logger .wl-photo-icon { display:grid; place-items:center; border-radius:10px; background:#344b32; color:#b6e49f; }
+.gp-workout-logger .wl-photo img { object-fit:cover; border-radius:9px; background:#17251c; }
+.gp-workout-logger .wl-photo strong { font-size:14px; font-weight:500; color:#dcead5; display:flex; align-items:center; gap:5px; }
+.gp-workout-logger .wl-required { color:#ff7373; margin-left:2px; }
+.gp-workout-logger .wl-photo :is(strong,.wl-photo-plus) .wl-icon { color:var(--green); }
+.gp-workout-logger .wl-photo .wl-help { display:block; margin-top:2px; }
+.gp-workout-logger .wl-notes-section { margin-top:19px; }
+.gp-workout-logger .wl-notes-head { display:flex; align-items:center; gap:8px; }
+.gp-workout-logger .wl-notes-head .wl-icon { color:#b4cf9f; }
+.gp-workout-logger .wl-notes-head label { display:inline; font:inherit; margin:0; }
+.gp-workout-logger .wl-notes { width:100%; min-height:98px; resize:vertical; padding:13px 14px; line-height:1.5; border-color:#526b4a; background:#1d3021; }
+.gp-workout-logger .wl-notes::placeholder { font-size:14px; color:#a0b397; }
+.gp-workout-logger .wl-footer { border-top:1px solid var(--line); padding-top:17px; margin-top:17px; }
+.gp-workout-logger .wl-actions { display:flex; gap:12px; }
+.gp-workout-logger .wl-primary { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; background:var(--green); border:0; border-radius:11px; font-size:15px; font-weight:650; color:var(--dark); padding:12px; }
+.gp-workout-logger .wl-primary:disabled { background:#344638; color:#82967f; }
+.gp-workout-logger .wl-actions .wl-primary { flex:1; }
+.gp-workout-logger .wl-back, .gp-workout-logger .wl-back:is(:hover,:active) { display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; padding:0 13px; border:0; background:transparent; font-size:14px; color:#c0d2b6; box-shadow:none; }
+.gp-workout-logger .wl-status { margin:9px 0 0; text-align:center; color:#92a68e; font-size:12px; }
+.gp-workout-logger .wl-notice { font-size:13px; color:#ffbdac; margin:9px 0 0; }
+.gp-workout-logger :is(.wl-measures,.wl-status,.wl-notice,.wl-details):empty { display:none; }
+.gp-workout-logger .wl-shade { position:absolute; inset:0; z-index:3; border-radius:24px; background:#030a05b8; padding:12px 13px; display:flex; align-items:safe center; overflow:auto; overscroll-behavior:contain; }
+.gp-workout-logger .wl-custom { width:100%; border:1px solid #526b4b; border-radius:19px; background:#203426; box-shadow:0 15px 50px #0005; padding:21px 19px 6px; }
+.gp-workout-logger .wl-custom h2 { font-size:22px; letter-spacing:-.5px; margin:0 0 19px; }
+.gp-workout-logger .wl-custom label { display:block; color:#c0d2b7; font-size:13px; margin:14px 0 7px; }
+.gp-workout-logger .wl-custom :is(input,select) { width:100%; font-size:16px; min-height:45px; }
+.gp-workout-logger .wl-custom .wl-primary { margin-top:20px; }
+.gp-workout-logger .wl-cancel, .gp-workout-logger .wl-cancel:is(:hover,:active) { display:flex; justify-content:center; align-items:center; min-height:48px; background:transparent; border:0; width:100%; color:#bed0b5; font-size:14px; box-shadow:none; }
+@container(max-width:350px) {
+  .gp-workout-logger .wl-body { --wl-padding:14px; }
+  .gp-workout-logger .wl-tile,.gp-workout-logger .wl-section-head .wl-help { font-size:11px; }
+  .gp-workout-logger .wl-chip { font-size:12px; }
+  .gp-workout-logger .wl-unit { width:103px; flex-basis:103px; }
+  .gp-workout-logger .wl-detail .wl-row { gap:6px; }
+}
+@media(prefers-reduced-motion:reduce) { .gp-workout-logger * { transition:none!important; } }

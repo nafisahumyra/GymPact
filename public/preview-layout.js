@@ -41,7 +41,41 @@ function renderActivity() {
   const container = $("#preview-activity");
   if (!state.workouts.length) { container.innerHTML = '<article class="preview-empty"><h4>No activity yet</h4><button class="preview-inline-action" data-open-workout type="button">+ Log workout</button></article>'; return; }
   container.innerHTML = "";
-  state.workouts.forEach(workout => { const card = document.createElement("article"); const muscles = (() => { try { return JSON.parse(workout.muscles).join(" · "); } catch { return workout.muscles || "Workout"; } })(); const detail = [workout.activity_name || muscles, ...measurements(workout)].join(" · "); card.className = "preview-activity-card"; card.innerHTML = html`<div><strong>${escapeHtml(workout.athlete_name || "Athlete")}</strong><h3>${escapeHtml(detail)}</h3><p class="preview-activity-meta">${escapeHtml(formatLoggedAt(workout.logged_at))}</p>${workout.notes ? `<p class="preview-activity-meta">${escapeHtml(workout.notes)}</p>` : ""}</div>`; if (workout.photo_url) { const image = new Image(); image.className = "preview-photo"; image.src = workout.photo_url; image.alt = "Workout proof"; image.addEventListener("click", () => openPhoto(image.src)); card.appendChild(image); } container.appendChild(card); });
+  state.workouts.forEach(workout => {
+    const card = document.createElement("article");
+    const parse = value => { try { return JSON.parse(value); } catch { return value ? [value] : []; } };
+    const structured = Array.isArray(workout.workout_activities);
+    const detail = structured
+      ? [...GymPactWorkoutLogger.activityLabels(workout,parse), ...(workout.measurements || []).map(row => GymPactWorkoutLogger.describeMeasurement(row,workout.workout_activities))].join(" · ")
+      : [workout.activity_name || parse(workout.muscles).join(" · ") || "Workout", ...measurements(workout)].join(" · ");
+    card.className = "preview-activity-card";
+    card.innerHTML = html`<div><strong>${escapeHtml(workout.athlete_name || "Athlete")}</strong><h3>${escapeHtml(detail)}</h3><p class="preview-activity-meta">${escapeHtml(formatLoggedAt(workout.logged_at))}</p>${workout.notes ? `<p class="preview-activity-meta">${escapeHtml(workout.notes)}</p>` : ""}</div>`;
+    if (workout.photo_url) {
+      const image = new Image();
+      image.className = "preview-photo"; image.src = workout.photo_url; image.alt = "Workout proof";
+      image.addEventListener("click", () => openPhoto(image.src)); card.appendChild(image);
+    }
+    if (workout.user_id === athleteId) {
+      const actions = document.createElement("div");
+      const action = (label,handler) => {
+        const button = document.createElement("button");
+        button.className = "preview-inline-action"; button.type = "button"; button.textContent = label;
+        button.addEventListener("click",handler); actions.appendChild(button);
+      };
+      if (structured) action("Edit",() => GymPactWorkoutLogger.open({
+        userId:athleteId, environment:dataEnvironment, workout:{...workout,muscles:parse(workout.muscles)},
+        localDate:GymPactWorkoutLogger.editDate(workout.logged_at), onSave:loadPreview
+      }));
+      action("Delete workout",async event => {
+        if (!window.confirm("Delete this Dev workout and remove its contribution to any open pact?")) return;
+        const button = event.currentTarget; button.disabled = true;
+        try { await GymPactWorkoutLogger.remove(workout,athleteId,dataEnvironment); await loadPreview(); }
+        catch (error) { alert(error.message); } finally { button.disabled = false; }
+      });
+      card.firstElementChild.append(actions);
+    }
+    container.appendChild(card);
+  });
 }
 function trackerUnit(tracker) { return tracker.unit || "reps"; }
 function trackerAction(tracker) { return `Log ${tracker.exerciseName}`; }
@@ -216,7 +250,11 @@ function openTrackerSetup(kind) {
   $("#preview-tracker-form").addEventListener("submit", async event => { event.preventDefault(); const form = new FormData(event.currentTarget); const target = Number(form.get("target")); const error = event.currentTarget.querySelector(".preview-form-error"); if (!Number.isInteger(target) || target <= 0) { error.textContent = "Enter a whole-number target."; return; } const exerciseName = custom ? String(form.get("name") || "").trim() : kind; const unit = custom ? String(form.get("unit") || "").trim() : "reps"; if (!exerciseName || !unit) { error.textContent = "Complete each field."; return; } const result = await GymPactSupabase.getClient().functions.invoke("save-exercise-goal", { body: { sessionToken: token, userId: athleteId, exerciseName, targetReps: target, unit, reset: false, dataEnvironment } }); if (result.error || result.data?.error) { error.textContent = result.data?.error || "Couldn’t save that tracker."; return; } closeActionDialog(); await loadPreview(); showTab("progress"); });
 }
 function openTrackerLog(index) { const tracker = state.trackers[index]; if (!tracker) return; const unit = trackerUnit(tracker); openDialog(`<form class="preview-modal" id="preview-tracker-log-form"><div class="preview-modal-head"><h3>${escapeHtml(trackerAction(tracker))}</h3><button type="button" data-close-dialog>Cancel</button></div><label>${escapeHtml(unit)}<input required name="amount" inputmode="numeric" min="1" step="1" type="number" autofocus></label><p class="preview-form-error" aria-live="polite"></p><div class="preview-modal-actions"><button type="button" data-close-dialog>Cancel</button><button class="preview-primary" type="submit">Save</button></div></form>`); $("#preview-tracker-log-form").addEventListener("submit", async event => { event.preventDefault(); const amount = Number(new FormData(event.currentTarget).get("amount")); const error = event.currentTarget.querySelector(".preview-form-error"); if (!Number.isInteger(amount) || amount <= 0) { error.textContent = `Enter a whole number of ${unit}.`; return; } const result = await GymPactSupabase.getClient().functions.invoke("log-exercise-set", { body: { sessionToken: token, userId: athleteId, exerciseName: tracker.exerciseName, reps: amount, dataEnvironment } }); if (result.error || result.data?.error) { error.textContent = result.data?.error || "Couldn’t save progress."; return; } closeActionDialog(); await loadPreview(); showTab("progress"); }); }
-function openWorkout() { openDialog(`<form class="preview-modal" id="preview-workout-form"><div class="preview-modal-head"><h3>Log workout</h3><button type="button" data-close-dialog>Cancel</button></div><label>Workout<select name="muscle"><option>Workout</option><option>HIIT</option><option>Pushups</option><option>Pullups</option></select></label><div class="preview-form-grid"><label>Amount<input required name="amount" inputmode="decimal" min="1" type="number"></label><label>Unit<select name="unit"><option>minutes</option><option>reps</option><option>miles</option></select></label></div><label>Notes <span class="preview-optional">optional</span><textarea name="notes" rows="2"></textarea></label><label>Proof photo<input required name="photo" accept="image/*" type="file"></label><p class="preview-form-error" aria-live="polite"></p><div class="preview-modal-actions"><button type="button" data-close-dialog>Cancel</button><button class="preview-primary" type="submit">Save workout</button></div></form>`); $("#preview-workout-form").addEventListener("submit", async event => { event.preventDefault(); const form = new FormData(event.currentTarget); const amount = Number(form.get("amount")); const photo = form.get("photo"); const error = event.currentTarget.querySelector(".preview-form-error"); if (!(photo instanceof File) || !photo.size || amount <= 0) { error.textContent = "Add an amount and proof photo."; return; } const workoutForm = new FormData(); const muscle = String(form.get("muscle")); workoutForm.append("sessionToken", token); workoutForm.append("userId", athleteId); workoutForm.append("dataEnvironment", dataEnvironment); workoutForm.append("muscles", JSON.stringify([muscle])); workoutForm.append("activityName", muscle); workoutForm.append("measurements", JSON.stringify([{ amount, unit: String(form.get("unit")) }])); workoutForm.append("notes", String(form.get("notes") || "")); workoutForm.append("photo", photo, photo.name || "workout-proof.jpg"); const result = await GymPactSupabase.getClient().functions.invoke("create-workout", { body: workoutForm }); if (result.error || result.data?.error) { error.textContent = result.data?.error || "Couldn’t save workout."; return; } closeActionDialog(); await loadPreview(); showTab("activity"); }); }
+function openWorkout() {
+  closeActionDialog();
+  GymPactWorkoutLogger.open({ userId: athleteId, environment: dataEnvironment,
+    onSave: async () => { await loadPreview(); showTab("activity"); } });
+}
 function addDevDays(startDate, endDate) {
   const days = [];
   for (let date = new Date(`${startDate}T12:00:00Z`); date <= new Date(`${endDate}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + 1)) days.push(date.toISOString().slice(0, 10));

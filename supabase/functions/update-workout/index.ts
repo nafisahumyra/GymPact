@@ -57,7 +57,7 @@ serve(async request => {
       : [];
 
     if (
-      !session || !environment || typeof userId !== "string" || typeof workoutId !== "string" ||
+      !session || !environment || typeof userId !== "string" || session.athlete_id !== userId || typeof workoutId !== "string" ||
       !activityName || !muscles.length || !Array.isArray(body.measurements) ||
       !measurements.length || measurements.length !== body.measurements.length || !loggedAt || Number.isNaN(loggedAt.valueOf()) ||
       loggedAt > new Date()
@@ -68,7 +68,7 @@ serve(async request => {
     const admin = getAdminClient();
     const { data: existing, error: existingError } = await admin
       .from("workouts")
-      .select("id, user_id, photo_path")
+      .select("id, user_id, photo_path, workout_activities")
       .eq("id", workoutId)
       .eq("data_environment", environment)
       .maybeSingle();
@@ -78,6 +78,7 @@ serve(async request => {
     // The owner check is performed against the stored record rather than
     // trusting the UI to decide which menu actions to display.
     if (existing.user_id !== userId) return json({ error: "You can only edit your own workouts." }, request, 403);
+    if (existing.workout_activities !== null) return json({ error: "Open this workout in the current editor." }, request, 409);
 
     const { error: updateError } = await admin
       .from("workouts")

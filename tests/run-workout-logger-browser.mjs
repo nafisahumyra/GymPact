@@ -1,0 +1,168 @@
+// Run locally with Node 24 and Chrome; no live service or real pact is used.
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {once} from "node:events";
+import {createServer} from "node:http";
+import {readFile,mkdtemp,writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join,extname,resolve,sep} from "node:path";
+import {setTimeout as wait} from "node:timers/promises";
+const root = resolve(import.meta.dirname,"..");
+const profile = await mkdtemp(join(tmpdir(),"gp-logger-browser-"));
+const ref = process.env.GYMPACT_LOGGER_REFERENCE;
+const server = createServer(async (req,res) => {
+  try {
+    let file = resolve(root,"."+new URL(req.url,"http://localhost").pathname);
+    if (!file.startsWith(root+sep)) {res.writeHead(403).end();return;}
+    if (req.url === "/reference" && ref) {
+      const source = await readFile(ref,"utf8");
+      // Only load the reference's scoped styles and content, not its widget
+      // host integration or remote dependencies.
+      const styles = source.slice(0,source.indexOf("</style>")+8);
+      const markup = source.slice(styles.length,source.indexOf("<script>"));
+      res.writeHead(200,{"content-type":"text/html"}).end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style>${styles}${markup}`);
+      return;
+    }
+    const contents = await readFile(file);
+    const type = {".css":"text/css",".js":"text/javascript",".html":"text/html"}[extname(file)];
+    res.writeHead(200,{"content-type":type || "application/octet-stream"}).end(contents);
+  } catch {res.writeHead(404).end();}
+});
+server.listen(0,"127.0.0.1"); await once(server,"listening");
+const base = `http://127.0.0.1:${server.address().port}`;
+const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",[
+  "--headless","--no-first-run","--use-mock-keychain","--remote-debugging-port=0",`--user-data-dir=${profile}`,"about:blank"
+],{stdio:"ignore"});
+const eventually = async fn => {
+  for (let i=0;i<160;i++) {
+    try { const v = await fn(); if (v) return v; } catch { /* Wait for startup or async render. */ }
+    await wait(75);
+  }
+  throw new Error("Timed out waiting for browser");
+};
+let ws;
+try {
+  const port = (await eventually(() => readFile(join(profile,"DevToolsActivePort"),"utf8"))).split("\n")[0];
+  const targets = await eventually(async () => (await fetch(`http://127.0.0.1:${port}/json/list`)).json());
+  ws = new WebSocket(targets.find(t => t.type === "page").webSocketDebuggerUrl);
+  await once(ws,"open");
+  let seq = 0; const pending = new Map();
+  ws.addEventListener("message",e => { const m = JSON.parse(e.data); if (m.id) pending.get(m.id)?.(m); });
+  const send = (method,params={}) => new Promise((resolve,reject) => {
+    const id = ++seq; pending.set(id,m => {pending.delete(id);if(m.error)reject(new Error(m.error.message));else resolve(m.result);});
+    ws.send(JSON.stringify({id,method,params}));
+  });
+  const run = async expression => {
+    const result = await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+    return result.result.value;
+  };
+  const load = async path => {
+    await send("Page.navigate",{url:base+path});
+    await eventually(() => run(`location.pathname === ${JSON.stringify(path)} && document.readyState === "complete"`));
+  };
+  const metrics = (selector,keys) => `(() => {const s=getComputedStyle(document.querySelector(${JSON.stringify(selector)}));return ${JSON.stringify(keys)}.map(k=>s[k]);})()`;
+  const screen = async (width,height) => send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});
+  const snapshot = async name => {
+    if (!process.env.GYMPACT_SCREENSHOTS) return;
+    const {data} = await send("Page.captureScreenshot",{format:"png"});
+    await writeFile(join(process.env.GYMPACT_SCREENSHOTS,name+".png"),Buffer.from(data,"base64"));
+  };
+  for (const width of [390,320]) {
+    await screen(width,780);
+    let reference;
+    if (ref) {
+      await load("/reference");
+      const get = (selector,keys) => run(metrics("#gp-logger-refined "+selector,keys));
+      reference = await Promise.all([
+        get(".modal",["backgroundColor","borderRadius","paddingTop","fontFamily"]),
+        get("h1",["fontSize","fontWeight","lineHeight","letterSpacing"]),
+        get(".photo-attachment",["minHeight","backgroundColor","borderTopStyle"]),
+        get(".notes",["minHeight","fontSize","backgroundColor"])
+      ]);
+    }
+    await load("/tests/workout-logger-browser.html");
+    await run('document.querySelector("#launch").click()');
+    const js = expression => run(`(async () => {
+      const $ = n => document.querySelector('[data-wl="'+n+'"]');
+      const click = n => $(n).click();
+      const choice = n => document.querySelector('[data-choice="'+n+'"]');
+      const input = (label,value) => {
+        const field = document.querySelector('input[aria-label="'+label+'"]');
+        field.value=value; field.dispatchEvent(new Event("input",{bubbles:true}));
+      };
+      const unit = (name,value) => {
+        const field=document.querySelector('select[aria-label="'+name+' measurement unit"]');
+        field.value=value;field.dispatchEvent(new Event("change",{bubbles:true}));
+      };
+      ${expression}
+    })()`);
+    if (reference) {
+      const get = (selector,keys) => run(metrics(selector,keys));
+      const shell = await get(".gp-workout-logger",["backgroundColor","borderRadius","fontFamily"]);
+      const padding = await get(".wl-body",["paddingTop"]);
+      assert.deepEqual([shell[0],shell[1],padding[0],shell[2]],reference[0]);
+      assert.deepEqual(await get("#wl-heading",["fontSize","fontWeight","lineHeight","letterSpacing"]),reference[1]);
+    }
+    assert.equal(await js('return $("details").children.length'),1);
+    await js(`choice("Back").click();document.querySelector('[aria-label="Remove Workout duration measurement"]').click();
+      choice("pushups").click();unit("Pushups","sets_reps");input("Pushups sets","3");input("Pushups reps per set","10");
+      choice("pushups").click();choice("pushups").click();
+      choice("cardio").click();unit("Cardio","miles");input("Cardio amount","1");unit("Cardio","kilometers");`);
+    assert.equal(await js('return document.querySelector(\'[aria-label="Cardio amount"]\').value'),"1.609344");
+    assert.equal(await js('return document.querySelector(\'[aria-label="Pushups reps per set"]\').value'),"10");
+    await js(`document.querySelector(".wl-add").click();$("name").value="Swimming";$("family").value="distance";click("add");
+      document.querySelector(".wl-add").click();$("name").value="Cancel me";click("cancel");`);
+    assert.equal(await js('return $("details").children.length'),3);
+    assert.equal(await js('return [...$("activities").children].some(b=>b.textContent.includes("Cancel me"))'),false);
+    await snapshot("page-one-"+width);
+    await js('click("continue");$("notes").value="Draft preserved";click("back");click("continue")');
+    assert.equal(await js('return $("notes").value'),"Draft preserved");
+    assert.equal(await js('return $("summary").textContent'),"Back · Swimming");
+    assert.match(await js('return $("measures").textContent'),/Pushups · 3 × 10 reps/);
+    assert.ok(!(await js('return $("measures").textContent')).includes("Total time"));
+    if (reference) {
+      assert.deepEqual(await run(metrics(".wl-photo-row",["minHeight","backgroundColor","borderTopStyle"])),reference[2]);
+      assert.deepEqual(await run(metrics(".wl-notes",["minHeight","fontSize","backgroundColor"])),reference[3]);
+    }
+    await screen(width,355);
+    await js('$("notes").focus();document.querySelector(".wl-body").scrollTop=10000');
+    const header = await run('document.querySelector(".wl-header").getBoundingClientRect().top - document.querySelector(".gp-workout-logger").getBoundingClientRect().top');
+    assert.ok(header >= 0 && header < 3, `sticky heading at ${width}: ${header}`);
+    await snapshot("page-two-short-"+width);
+    await screen(width,780);
+    const attach = color => js(`const c=document.createElement("canvas");c.width=60;c.height=60;const ctx=c.getContext("2d");ctx.fillStyle="${color}";ctx.fillRect(0,0,60,60);
+      const blob=await new Promise(r=>c.toBlob(r));const dt=new DataTransfer();dt.items.add(new File([blob],"proof.png",{type:"image/png"}));
+      $("file").files=dt.files;await $("file").onchange();`);
+    await attach("blue");
+    assert.match(await js('return $("image").src'),/^blob:/);
+    await attach("red");
+    await js('click("remove-photo")');
+    assert.equal(await js('return $("save").disabled'),true);
+    await attach("green");
+    await js('click("back");click("continue")');
+    await snapshot("page-two-"+width);
+    assert.equal(await js('return $("image").hidden'),false);
+    await js('click("save");click("save")');
+    await eventually(() => js('return $("error").textContent'));
+    assert.equal(await run("requests.length"),1);
+    assert.equal(await js('return $("notes").value'),"Draft preserved");
+    await js('click("save")');
+    await eventually(() => run("outcome"));
+    assert.equal(await run("requests.length"),2);
+    assert.equal(await run('requests[0].get("requestId") === requests[1].get("requestId")'),true);
+    assert.equal(await run('requests[1].get("dataEnvironment")'),"dev");
+    assert.equal(await run('requests[1].get("photo").type'),"image/jpeg");
+    assert.deepEqual(await run('JSON.parse(requests[1].get("measurements"))'),[
+      {activityId:"pushups",unit:"sets_reps",amount:3,repsPerSet:10},{activityId:"cardio",unit:"kilometers",amount:1.609344}
+    ]);
+    await run('document.querySelector("#launch").click()');
+    assert.equal(await js('return [...$("activities").children].some(b=>b.textContent==="Swimming")'),true);
+    await js('click("close")');
+    console.log(`Passed visual measurements and logger flow at ${width}px`);
+  }
+} finally {
+  ws?.close();
+  chrome.kill();
+  server.close();
+}

@@ -213,7 +213,7 @@ async function mapPact(
     const { start, endExclusive } = pactWindow;
     const { data: workouts, error: workoutsError } = await admin
       .from("workouts")
-      .select("user_id, activity_name, muscles, logged_at")
+      .select("user_id, activity_name, muscles, logged_at, workout_activities")
       .in("user_id", participants)
       .eq("data_environment", dataEnvironment)
       .gte("logged_at", start)
@@ -223,7 +223,7 @@ async function mapPact(
 
     const pactHasWorkoutRequirement = requirements.some(requirement => requirement.type === "workouts" || requirement.type === "hiit");
     (workouts ?? []).forEach(workout => {
-      const classified = classifyWorkoutForPact(workout.muscles, requirements);
+      const classified = classifyWorkoutForPact(workout.muscles, requirements, workout.workout_activities);
       const isQualifying = pactHasWorkoutRequirement
         ? classified.workouts > 0 || classified.hiit > 0
         : true;

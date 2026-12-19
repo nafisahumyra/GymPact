@@ -64,8 +64,8 @@ serve(async (request) => {
     const isActivityFeed = activityFeed === true;
     const source = isActivityFeed ? "activity_feed" : "workouts";
     const fields = isActivityFeed
-      ? "id, activity_type, user_id, activity_name, muscles, measurements, duration_minutes, notes, photo_path, logged_at, month_start, monthly_goal, athlete_name"
-      : "id, user_id, activity_name, muscles, measurements, duration_minutes, notes, photo_path, logged_at, users(display_name)";
+      ? "id, activity_type, user_id, activity_name, muscles, measurements, duration_minutes, notes, photo_path, logged_at, month_start, monthly_goal, athlete_name, workout_activities"
+      : "id, user_id, activity_name, muscles, measurements, duration_minutes, notes, photo_path, logged_at, workout_activities, users(display_name)";
 
     let query = admin
       .from(source)

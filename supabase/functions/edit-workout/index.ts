@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { getAdminClient, verifyGymPactSession } from "../_shared/gympact-session.ts";
 import { getDataEnvironment } from "../_shared/data-environment.ts";
+import { validateWorkoutDraft } from "../_shared/workout-logger.ts";
 
 const measurementUnits = new Set(["minutes", "reps", "sets", "miles", "steps"]);
 const allowedOrigins = new Set([
@@ -68,34 +69,45 @@ serve(async request => {
       ))
       : [];
     const notes = typeof body.notes === "string" && body.notes.trim() ? body.notes : null;
+    const structured = Object.hasOwn(body, "activities");
+    const draft = structured ? validateWorkoutDraft(body.muscles, body.activities, body.measurements) : null;
 
     if (!session || !userId || session.athlete_id !== userId) {
       return json({ error: "Your GymPact session expired. Please unlock GymPact and try again. [EDIT-SESSION]" }, request, 401);
     }
 
+    if (!environment || !uuidPattern.test(workoutId)) return json({ error: "Invalid workout." }, request, 400);
+    const admin = getAdminClient();
+    if (body.action === "delete") {
+      const { data, error } = await admin.from("workouts").delete()
+        .eq("id", workoutId).eq("user_id", userId).eq("data_environment", environment)
+        .select("photo_path").maybeSingle();
+      if (error) throw error;
+      if (data?.photo_path) await admin.storage.from("workout-proofs").remove([data.photo_path]).catch(() => null);
+      return json({ deleted: true }, request);
+    }
+
     if (
-      !environment || !uuidPattern.test(workoutId) || !muscles.length ||
-      !Array.isArray(body.measurements) || !measurements.length || measurements.length !== body.measurements.length ||
+      (structured ? !draft : !muscles.length || !Array.isArray(body.measurements) || !measurements.length || measurements.length !== body.measurements.length) ||
       !loggedAt || Number.isNaN(loggedAt.valueOf()) || loggedAt > new Date()
     ) {
       return json({ error: "Check the workout date, muscle groups, and measurements, then try again. [EDIT-VALIDATION]" }, request, 400);
     }
 
     stage = "DATABASE";
-    const admin = getAdminClient();
-    const { data: updated, error: updateError } = await admin
+    const query = admin
       .from("workouts")
       .update({
-        activity_name: muscles.join(" · "),
-        muscles: JSON.stringify(muscles),
-        measurements,
+        ...(draft ?? { activity_name: muscles.join(" · "), muscles: JSON.stringify(muscles), measurements }),
         notes,
         logged_at: loggedAt.toISOString(),
       })
       .eq("id", workoutId)
       .eq("user_id", userId)
-      .eq("data_environment", environment)
-      .select("id, logged_at")
+      .eq("data_environment", environment);
+    if (structured) query.not("workout_activities", "is", null);
+    else query.is("workout_activities", null);
+    const { data: updated, error: updateError } = await query.select("id, logged_at, activity_name, muscles, workout_activities, measurements, notes, duration_minutes")
       .maybeSingle();
 
     if (updateError) throw updateError;

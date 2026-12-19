@@ -4,6 +4,7 @@ import { finalizeDueActivePacts } from "../_shared/pact-finalization.ts";
 import { getAthletePactCompletion } from "../_shared/pact-requirements.ts";
 import { getActivePactForAthlete } from "../_shared/step-tracking.ts";
 import { getDataEnvironment } from "../_shared/data-environment.ts";
+import { validateWorkoutDraft, workoutIdPattern } from "../_shared/workout-logger.ts";
 
 const measurementUnits = new Set(["minutes", "reps", "sets", "miles", "steps"]);
 
@@ -46,6 +47,7 @@ serve(async (request) => {
   }
 
   try {
+    const loggedAt = new Date().toISOString();
     const formData = await request.formData();
     const session = await verifyGymPactSession(formData.get("sessionToken"));
     const environment = getDataEnvironment(formData.get("dataEnvironment"));
@@ -61,8 +63,11 @@ serve(async (request) => {
     const activityName = String(formData.get("activityName") ?? "").trim();
     const notes = formData.get("notes");
     const photo = formData.get("photo");
+    const requestId = formData.get("requestId");
+    const structured = formData.has("activities");
     let muscles: unknown;
     let rawMeasurements: unknown;
+    let activities: unknown;
 
     try {
       muscles = JSON.parse(String(formData.get("muscles") ?? ""));
@@ -72,6 +77,7 @@ serve(async (request) => {
 
     try {
       rawMeasurements = JSON.parse(String(formData.get("measurements") ?? ""));
+      if (structured) activities = JSON.parse(String(formData.get("activities")));
     } catch {
       rawMeasurements = null;
     }
@@ -92,16 +98,19 @@ serve(async (request) => {
     const selectedMuscles = Array.isArray(muscles)
       ? muscles.filter(muscle => typeof muscle === "string" && muscle.trim())
       : [];
+    const draft = structured ? validateWorkoutDraft(muscles, activities, rawMeasurements) : null;
 
     if (
       typeof userId !== "string" ||
-      !activityName ||
-      !Array.isArray(rawMeasurements) ||
-      rawMeasurements.length === 0 ||
-      measurements.length !== rawMeasurements.length ||
+      session.athlete_id !== userId ||
+      (structured
+        ? !draft || typeof requestId !== "string" || !workoutIdPattern.test(requestId)
+        : !activityName || !Array.isArray(rawMeasurements) || !rawMeasurements.length || measurements.length !== rawMeasurements.length) ||
       !(photo instanceof File) ||
       photo.size === 0 ||
-      photo.size > 500 * 1024
+      photo.size > 500 * 1024 ||
+      (structured && (photo.type !== "image/jpeg" ||
+        String(new Uint8Array(await photo.slice(0, 3).arrayBuffer())) !== "255,216,255"))
     ) {
       return new Response(JSON.stringify({ error: "Invalid workout." }), {
         status: 400,
@@ -123,10 +132,22 @@ serve(async (request) => {
       });
     }
 
-    const activePact = await getActivePactForAthlete(admin, userId, environment);
+    const workoutId = structured ? String(requestId) : crypto.randomUUID();
+    const fields = "id, user_id, activity_name, muscles, measurements, duration_minutes, notes, photo_path, logged_at, workout_activities";
+    const readSaved = () => admin.from("workouts").select(fields)
+      .eq("id", workoutId).eq("user_id", userId).eq("data_environment", environment).maybeSingle();
+    const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+      status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+    if (structured) {
+      const { data: saved, error } = await readSaved();
+      if (error) throw error;
+      if (saved) return response({ workout: saved });
+    }
 
-    const workoutId = crypto.randomUUID();
-    const photoPath = `${environment === "dev" ? "dev/" : ""}${userId}/${workoutId}.jpg`;
+    // Each attempt owns its uploaded file. A losing concurrent retry can
+    // delete its file without touching the proof on the winning workout.
+    const photoPath = `${environment === "dev" ? "dev/" : ""}${userId}/${workoutId}${structured ? "-" + crypto.randomUUID() : ""}.jpg`;
     const { error: uploadError } = await admin.storage
       .from("workout-proofs")
       .upload(photoPath, photo, {
@@ -143,39 +164,44 @@ serve(async (request) => {
       .insert({
         id: workoutId,
         user_id: userId,
-        muscles: JSON.stringify(selectedMuscles.length > 0 ? selectedMuscles : [activityName]),
-        activity_name: activityName,
-        measurements,
-        duration_minutes: null,
+        ...(draft ?? {
+          muscles: JSON.stringify(selectedMuscles.length > 0 ? selectedMuscles : [activityName]),
+          activity_name: activityName,
+          measurements,
+          duration_minutes: null,
+        }),
         notes: typeof notes === "string" && notes ? notes : null,
         photo_path: photoPath,
         data_environment: environment,
-        logged_at: new Date().toISOString(),
+        logged_at: loggedAt,
       })
-      .select("id, user_id, activity_name, muscles, measurements, duration_minutes, notes, photo_path, logged_at")
+      .select(fields)
       .single();
 
     if (workoutError) {
-      await admin.storage.from("workout-proofs").remove([photoPath]);
+      if (structured) {
+        const { data: saved } = await readSaved();
+        if (saved?.photo_path === photoPath) return response({ workout: saved });
+        if (saved || /^[0-9A-Z]{5}$/.test(workoutError.code ?? "")) {
+          await admin.storage.from("workout-proofs").remove([photoPath]);
+        }
+        if (saved) return response({ workout: saved });
+      } else await admin.storage.from("workout-proofs").remove([photoPath]);
       throw workoutError;
     }
 
-    const pactParticipantComplete = activePact
-      ? await getAthletePactCompletion(admin, activePact, userId)
-      : false;
-
-    // A Pact only finishes early when both athletes have reached its target.
-    // All other outcomes remain active until the end of the Pact period.
-    await finalizeDueActivePacts(admin);
-
-    return new Response(JSON.stringify({
-      workout,
-      pactId: activePact?.id ?? null,
-      pactParticipantComplete,
-    }), {
-      status: 201,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    // A committed workout is a successful save even if a follow-up read fails.
+    let pactId = null;
+    let pactParticipantComplete = false;
+    try {
+      const activePact = await getActivePactForAthlete(admin, userId, environment);
+      pactId = activePact?.id ?? null;
+      if (activePact) pactParticipantComplete = await getAthletePactCompletion(admin, activePact, userId);
+      await finalizeDueActivePacts(admin);
+    } catch {
+      console.warn("Workout saved; pact refresh deferred.");
+    }
+    return response({ workout, pactId, pactParticipantComplete }, 201);
   } catch {
     return new Response(JSON.stringify({ error: "Unable to log workout." }), {
       status: 500,
