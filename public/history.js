@@ -174,7 +174,7 @@ function getWorkoutMeasurements(workout) {
                 measurement &&
                 typeof measurement.amount === "number" &&
                 measurement.amount > 0 &&
-                ["minutes", "reps", "sets", "miles", "steps"].includes(measurement.unit)
+                ["minutes", "reps", "sets", "miles", "steps", "kilometers", "sets_reps"].includes(measurement.unit)
             );
 
         });
@@ -254,26 +254,19 @@ async function renderWorkoutHistory({ preserveOnError = false } = {}) {
         const card = document.createElement("div");
 
         card.classList.add("workout-card");
-        card.innerHTML = `
-
-            <h3>
-                🏋️ ${workout.athlete_name}
-            </h3>
-
-            <p>${[activityName, ...measurements.map(formatMeasurement)].join(" · ")}</p>
-
-            <p>
-                📅 ${new Date(workout.logged_at).toLocaleString()}
-            </p>
-
-
-            ${
-                workout.notes
-                ? `<p>📝 ${workout.notes}</p>`
-                : ""
-            }
-
-        `;
+        const append = (tag, text) => {
+            const node = document.createElement(tag);
+            node.textContent = text;
+            card.appendChild(node);
+        };
+        const summary = Array.isArray(workout.workout_activities)
+            ? [...GymPactWorkoutLogger.activityLabels(workout, parseMuscles),
+                ...measurements.map(row => GymPactWorkoutLogger.describeMeasurement(row, workout.workout_activities))]
+            : [activityName, ...measurements.map(formatMeasurement)];
+        append("h3", `🏋️ ${workout.athlete_name}`);
+        append("p", summary.join(" · "));
+        append("p", `📅 ${new Date(workout.logged_at).toLocaleString()}`);
+        if (workout.notes) append("p", `📝 ${workout.notes}`);
 
         if (workout.photo_url) {
 
