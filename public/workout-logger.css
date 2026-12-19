@@ -42,13 +42,13 @@ html:has(.gp-workout-logger[open]) { overflow:hidden; }
 .gp-workout-logger .wl-muscles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .gp-workout-logger :is(.wl-tile,.wl-chip) { background:var(--panel); border:1px solid #304336; color:#bac9b5; transition:background .16s,border-color .16s; }
 .gp-workout-logger .wl-tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:65px; padding:8px 3px; font-size:12px; white-space:nowrap; }
-.gp-workout-logger .wl-tile .wl-icon { color:#94b486; }
+.gp-workout-logger .wl-activity-image { display:block; flex:none; width:28px; height:28px; object-fit:contain; }
 .gp-workout-logger :is(.wl-tile,.wl-chip)[aria-pressed=true] { background:var(--active); border-color:var(--active-border); color:#d5eec7; }
-.gp-workout-logger .wl-tile[aria-pressed=true] .wl-icon { color:#b9ec9e; }
 .gp-workout-logger .wl-activities-heading { margin:14px 0 8px; }
 .gp-workout-logger :is(.wl-chips,.wl-measures) { display:flex; flex-wrap:wrap; gap:6px; }
 .gp-workout-logger .wl-chip { display:flex; align-items:center; gap:6px; font-size:13px; padding:7px 9px; min-height:40px; max-width:100%; overflow-wrap:anywhere; text-align:left; }
 .gp-workout-logger .wl-chip .wl-icon { color:#a9cf98; width:15px; height:15px; }
+.gp-workout-logger .wl-chip .wl-activity-image { width:20px; height:20px; }
 .gp-workout-logger .wl-add { color:#20351e; min-height:40px; padding:0 13px; gap:7px; background:#b0e594; border:1.5px solid #b0e594; border-radius:13px; font-size:13px; font-weight:600; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; }
 .gp-workout-logger .wl-add:hover { background:#bdeb9f; border-color:#bdeb9f; }
 .gp-workout-logger .wl-add .wl-icon { width:18px; height:18px; }

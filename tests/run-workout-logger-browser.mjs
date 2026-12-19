@@ -105,10 +105,19 @@ try {
       assert.deepEqual(await get("#wl-heading",["fontSize","fontWeight","lineHeight","letterSpacing"]),reference[1]);
     }
     assert.equal(await js('return $("details").children.length'),1);
+    const assets = {
+      Abs:"Ab.png",Back:"back.png",Biceps:"Bicep.png",Chest:"chest.png",Legs:"Leg.png",
+      Shoulders:"shoulder.png",Triceps:"triecep.png",boxing:"Boxing.png",cardio:"Cardio.png",
+      hiit:"HIIT.png",pullups:"Pullup.png",pushups:"pushup.png"
+    };
+    await eventually(() => js('return [...document.querySelectorAll(".wl-activity-image")].length === 12 && [...document.querySelectorAll(".wl-activity-image")].every(img=>img.complete && img.naturalWidth > 0)'));
+    assert.deepEqual(await js('return Object.fromEntries([...document.querySelectorAll(".wl-activity-image")].map(img=>[img.closest("[data-choice]").dataset.choice,img.src.split("/").at(-1)]))'),assets);
     await js(`choice("Back").click();document.querySelector('[aria-label="Remove Workout duration measurement"]').click();
       choice("pushups").click();unit("Pushups","sets_reps");input("Pushups sets","3");input("Pushups reps per set","10");
       choice("pushups").click();choice("pushups").click();
-      choice("cardio").click();unit("Cardio","miles");input("Cardio amount","1");unit("Cardio","kilometers");`);
+      choice("cardio").click();`);
+    assert.equal(await js('return document.querySelector(\'[aria-label="Cardio measurement unit"]\').value'),"miles");
+    await js(`input("Cardio amount","1");unit("Cardio","kilometers");`);
     assert.equal(await js('return document.querySelector(\'[aria-label="Cardio amount"]\').value'),"1.609344");
     assert.equal(await js('return document.querySelector(\'[aria-label="Pushups reps per set"]\').value'),"10");
     await js(`document.querySelector(".wl-add").click();$("name").value="Swimming";$("family").value="distance";click("add");
@@ -156,6 +165,7 @@ try {
     assert.deepEqual(await run('JSON.parse(requests[1].get("measurements"))'),[
       {activityId:"pushups",unit:"sets_reps",amount:3,repsPerSet:10},{activityId:"cardio",unit:"kilometers",amount:1.609344}
     ]);
+    await eventually(() => run('!document.querySelector(".gp-workout-logger")'));
     await run('document.querySelector("#launch").click()');
     assert.equal(await js('return [...$("activities").children].some(b=>b.textContent==="Swimming")'),true);
     await js('click("close")');

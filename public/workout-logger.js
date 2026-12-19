@@ -3,29 +3,27 @@
  */
 (() => {
     "use strict";
-    const muscles = [["Abs","accessibility"],["Back","person"],["Biceps","biceps"],["Chest","shield"],["Legs","feet"],["Shoulders","person"],["Triceps","biceps"]];
+    const imageBase = new URL("assets/gp-images/",document.currentScript.src);
+    const muscles = ["Abs","Back","Biceps","Chest","Legs","Shoulders","Triceps"];
+    const activityImages = new Map(Object.entries({
+        Abs:"Ab.png", Back:"back.png", Biceps:"Bicep.png", Chest:"chest.png",
+        Legs:"Leg.png", Shoulders:"shoulder.png", Triceps:"triecep.png",
+        boxing:"Boxing.png", cardio:"Cardio.png", hiit:"HIIT.png",
+        pullups:"Pullup.png", pushups:"pushup.png"
+    }));
     const builtins = [
-        {id:"boxing",name:"Boxing",family:"time",icon:"hand"}, {id:"cardio",name:"Cardio",family:"cardio",icon:"heart"},
-        {id:"hiit",name:"HIIT",family:"time",icon:"timer"}, {id:"pullups",name:"Pullups",family:"repetitions",icon:"up"},
-        {id:"pushups",name:"Pushups",family:"repetitions",icon:"activity"}
+        {id:"boxing",name:"Boxing",family:"time"}, {id:"cardio",name:"Cardio",family:"cardio"},
+        {id:"hiit",name:"HIIT",family:"time"}, {id:"pullups",name:"Pullups",family:"repetitions"},
+        {id:"pushups",name:"Pushups",family:"repetitions"}
     ];
     const duration = {id:"duration",name:"Workout duration",family:"time"};
     const minutes = ["minutes","Minutes","min"], miles = ["miles","Miles","mi"], km = ["kilometers","Kilometers","km"];
-    const units = {time:[minutes],distance:[miles,km],cardio:[minutes,miles,km],repetitions:[["reps","Reps","reps"],["sets","Sets","sets"],["sets_reps","Sets × reps",""]]};
+    const units = {time:[minutes],distance:[miles,km],cardio:[miles,km,minutes],repetitions:[["reps","Reps","reps"],["sets","Sets","sets"],["sets_reps","Sets × reps",""]]};
     const paths = {
         x:"M18 6 6 18M6 6l12 12", plus:"M12 5v14M5 12h14", check:"m20 6-11 11-5-5",
         "circle-check":'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
         left:"m12 19-7-7 7-7m-7 7h14", right:"M5 12h14m-7-7 7 7-7 7",
-        up:"m18 9-6-6-6 6 M12 3v14 M5 21h14",
         activity:"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2",
-        accessibility:'<circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/>',
-        person:'<circle cx="12" cy="5" r="1"/><path d="m9 20 3-6 3 6"/><path d="m6 8 6 2 6-2"/><path d="M12 10v4"/>',
-        biceps:'<path d="M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1"/><path d="M15 14a5 5 0 0 0-7.584 2"/><path d="M9.964 6.825C8.019 7.977 9.5 13 8 15"/>',
-        shield:"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-        feet:'<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4M4 13h4"/>',
-        hand:'<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
-        heart:'<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
-        timer:'<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>',
         camera:'<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
         notes:'<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4M2 10h4M2 14h4M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>'
     };
@@ -209,13 +207,20 @@
         }
         const selectedNames = () => [...selectedMuscles, ...[...selected].map(id => choices.get(id).name)];
         function renderSelection(focusId) {
-            const createButton = (id, name, iconName, isMuscle) => {
+            const createButton = (id, name, isMuscle) => {
                 const group = isMuscle ? selectedMuscles : selected;
                 const button = element("button",isMuscle ? "wl-tile" : "wl-chip");
                 button.type = "button";
                 button.dataset.choice = id;
                 button.setAttribute("aria-pressed",String(group.has(id)));
-                button.innerHTML = icon(iconName);
+                const filename = activityImages.get(id);
+                if (filename) {
+                    const image = element("img","wl-activity-image");
+                    image.alt = "";
+                    image.decoding = "async";
+                    image.src = new URL(filename,imageBase).href;
+                    button.append(image);
+                } else button.innerHTML = icon("activity");
                 button.append(element("span","",name));
                 if (!isMuscle && group.has(id)) button.insertAdjacentHTML("beforeend",icon("check","wl-small"));
                 button.onclick = () => {
@@ -227,8 +232,8 @@
                 };
                 return button;
             };
-            $("muscles").replaceChildren(...muscles.map(([name,glyph]) => createButton(name,name,glyph,true)));
-            $("activities").replaceChildren(...[...choices.values()].map(a => createButton(a.id,a.name,a.icon || "activity",false)), addExercise);
+            $("muscles").replaceChildren(...muscles.map(name => createButton(name,name,true)));
+            $("activities").replaceChildren(...[...choices.values()].map(a => createButton(a.id,a.name,false)), addExercise);
             $("selection").textContent = selectedNames().join(" · ") || "Select at least one muscle group or activity";
             if (focusId) [...modal.querySelectorAll("[data-choice]")].find(b => b.dataset.choice === focusId)?.focus({preventScroll:true});
             updateControls();
@@ -348,7 +353,7 @@
         $("add").onclick = () => {
             const name = tidy($("name").value);
             if (!name) { $("activity-error").textContent = "Enter an activity name."; $("name").focus(); return; }
-            if ([duration.name,...muscles.map(([label]) => label)].some(label => label.toLowerCase() === name.toLowerCase())) {
+            if ([duration.name,...muscles].some(label => label.toLowerCase() === name.toLowerCase())) {
                 $("activity-error").textContent = "That name is already used. Choose another activity name."; return;
             }
             let activity = [...choices.values()].find(a => a.name.toLowerCase() === name.toLowerCase());
