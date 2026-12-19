@@ -110,8 +110,9 @@ try {
       Shoulders:"shoulder.png",Triceps:"triecep.png",boxing:"Boxing.png",cardio:"Cardio.png",
       hiit:"HIIT.png",pullups:"Pullup.png",pushups:"pushup.png"
     };
-    await eventually(() => js('return [...document.querySelectorAll(".wl-activity-image")].length === 12 && [...document.querySelectorAll(".wl-activity-image")].every(img=>img.complete && img.naturalWidth > 0)'));
-    assert.deepEqual(await js('return Object.fromEntries([...document.querySelectorAll(".wl-activity-image")].map(img=>[img.closest("[data-choice]").dataset.choice,img.src.split("/").at(-1)]))'),assets);
+    const assetIds = JSON.stringify(Object.keys(assets));
+    await eventually(() => js(`return ${assetIds}.every(id=>{ const image=choice(id)?.querySelector("img"); return image?.complete && image.naturalWidth > 0; })`));
+    assert.deepEqual(await js(`return Object.fromEntries(${assetIds}.map(id=>[id,choice(id).querySelector("img").src.split("/").at(-1)]))`),assets);
     await js(`choice("Back").click();document.querySelector('[aria-label="Remove Workout duration measurement"]').click();
       choice("pushups").click();unit("Pushups","sets_reps");input("Pushups sets","3");input("Pushups reps per set","10");
       choice("pushups").click();choice("pushups").click();
@@ -120,10 +121,14 @@ try {
     await js(`input("Cardio amount","1");unit("Cardio","kilometers");`);
     assert.equal(await js('return document.querySelector(\'[aria-label="Cardio amount"]\').value'),"1.609344");
     assert.equal(await js('return document.querySelector(\'[aria-label="Pushups reps per set"]\').value'),"10");
-    await js(`document.querySelector(".wl-add").click();$("name").value="Swimming";$("family").value="distance";click("add");
+    await js(`document.querySelector(".wl-add").click();$("name").value="Swimming";$("family").value="distance";
+      [...$("icon-choices").children].find(button=>button.textContent==="Shoulders").click();
+      if ($("icon-choices").querySelector("[aria-pressed=true]").textContent!=="Shoulders") throw Error("Icon choice did not select");
+      click("add");
       document.querySelector(".wl-add").click();$("name").value="Cancel me";click("cancel");`);
     assert.equal(await js('return $("details").children.length'),3);
     assert.equal(await js('return [...$("activities").children].some(b=>b.textContent.includes("Cancel me"))'),false);
+    assert.equal(await js('return [...$("activities").children].find(b=>b.textContent==="Swimming").querySelector("img").src.split("/").at(-1)'),"shoulder.png");
     await snapshot("page-one-"+width);
     await js('click("continue");$("notes").value="Draft preserved";click("back");click("continue")');
     assert.equal(await js('return $("notes").value'),"Draft preserved");
@@ -162,12 +167,13 @@ try {
     assert.equal(await run('requests[0].get("requestId") === requests[1].get("requestId")'),true);
     assert.equal(await run('requests[1].get("dataEnvironment")'),"dev");
     assert.equal(await run('requests[1].get("photo").type'),"image/jpeg");
+    assert.equal(await run('JSON.parse(requests[1].get("activities")).find(a=>a.name==="Swimming").iconMuscle'),"Shoulders");
     assert.deepEqual(await run('JSON.parse(requests[1].get("measurements"))'),[
       {activityId:"pushups",unit:"sets_reps",amount:3,repsPerSet:10},{activityId:"cardio",unit:"kilometers",amount:1.609344}
     ]);
     await eventually(() => run('!document.querySelector(".gp-workout-logger")'));
     await run('document.querySelector("#launch").click()');
-    assert.equal(await js('return [...$("activities").children].some(b=>b.textContent==="Swimming")'),true);
+    assert.equal(await js('return [...$("activities").children].find(b=>b.textContent==="Swimming").querySelector("img").src.split("/").at(-1)'),"shoulder.png");
     await js('click("close")');
     console.log(`Passed visual measurements and logger flow at ${width}px`);
   }

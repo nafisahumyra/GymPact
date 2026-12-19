@@ -52,6 +52,15 @@
         if (text !== undefined) node.textContent = text;
         return node;
     };
+    function activityImage(id) {
+        const filename = activityImages.get(id);
+        if (!filename) return null;
+        const image = element("img","wl-activity-image");
+        image.alt = "";
+        image.decoding = "async";
+        image.src = new URL(filename,imageBase).href;
+        return image;
+    }
     const number = (value, unit) => Number(value).toLocaleString(undefined,{maximumFractionDigits:distance(unit) ? 6 : 0});
     function describeMeasurement(row, activities = []) {
         const activity = row.activityId === "duration" ? "Total time" : activities.find(a => a.id === row.activityId)?.name;
@@ -119,6 +128,7 @@
             rows.set(initialActivity,freshRow(initialActivity));
         }
         let page = 1, photo = null, photoUrl = "", photoVersion = 0, preparing = false, saving = false;
+        let draftIcon = "";
         const modal = element("dialog","gp-workout-logger");
         modal.dataset.step = "1";
         modal.setAttribute("aria-labelledby","wl-heading");
@@ -179,6 +189,7 @@
               <h2 id="wl-custom-title">New activity</h2>
               <label for="wl-name">Name</label><input id="wl-name" data-wl="name" type="text" maxlength="40" placeholder="e.g. Swimming" autocomplete="off">
               <label for="wl-family">Measure with</label><select id="wl-family" data-wl="family"><option value="time">Time · minutes</option><option value="distance">Distance · miles, km</option><option value="repetitions">Repetitions · reps, sets</option></select>
+              <fieldset class="wl-custom-icons"><legend>Choose an icon <span class="wl-help">Optional</span></legend><div class="wl-muscles" data-wl="icon-choices"></div></fieldset>
               <p class="wl-notice" data-wl="activity-error" role="alert"></p>
               <button type="button" class="wl-primary" data-wl="add">Add activity</button>
               <button type="button" class="wl-cancel" data-wl="cancel">Cancel</button>
@@ -213,14 +224,9 @@
                 button.type = "button";
                 button.dataset.choice = id;
                 button.setAttribute("aria-pressed",String(group.has(id)));
-                const filename = activityImages.get(id);
-                if (filename) {
-                    const image = element("img","wl-activity-image");
-                    image.alt = "";
-                    image.decoding = "async";
-                    image.src = new URL(filename,imageBase).href;
-                    button.append(image);
-                } else button.innerHTML = icon("activity");
+                const customIcon = choices.get(id)?.iconMuscle;
+                const image = activityImage(id) || (muscles.includes(customIcon) ? activityImage(customIcon) : null);
+                if (image) button.append(image); else button.innerHTML = icon("activity");
                 button.append(element("span","",name));
                 if (!isMuscle && group.has(id)) button.insertAdjacentHTML("beforeend",icon("check","wl-small"));
                 button.onclick = () => {
@@ -336,8 +342,25 @@
         }
         $("continue").onclick = () => changePage(2);
         $("back").onclick = () => changePage(1);
+        function renderIconChoices() {
+            $("icon-choices").replaceChildren(...["",...muscles].map(name => {
+                const option = element("button","wl-tile");
+                option.type = "button";
+                option.setAttribute("aria-pressed",String(name === draftIcon));
+                const image = activityImage(name);
+                if (image) option.append(image); else option.innerHTML = icon("activity");
+                option.append(element("span","",name || "Default"));
+                option.onclick = () => {
+                    draftIcon = name;
+                    for (const button of $("icon-choices").children) button.setAttribute("aria-pressed",String(button === option));
+                };
+                return option;
+            }));
+        }
         addExercise.onclick = () => {
             $("name").value = ""; $("family").value = "time"; $("activity-error").textContent = "";
+            draftIcon = "";
+            renderIconChoices();
             $("shade").hidden = false; body.inert = true; $("name").focus({preventScroll:true});
         };
         function dismissActivity(focusId) {
@@ -362,7 +385,7 @@
             }
             if (!activity) {
                 if (choices.size >= 50) { $("activity-error").textContent = "You’ve reached the activity limit."; return; }
-                activity = {id:crypto.randomUUID(),name,family:$("family").value};
+                activity = {id:crypto.randomUUID(),name,family:$("family").value,...(draftIcon ? {iconMuscle:draftIcon} : {})};
                 choices.set(activity.id,activity);
                 savedActivities.set(activity.id,activity);
                 try { localStorage.setItem(storeKey,JSON.stringify([...savedActivities.values()])); } catch { /* Keep the current draft usable. */ }

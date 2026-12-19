@@ -97,6 +97,11 @@ html:has(.gp-workout-logger[open]) { overflow:hidden; }
 .gp-workout-logger .wl-custom h2 { font-size:22px; letter-spacing:-.5px; margin:0 0 19px; }
 .gp-workout-logger .wl-custom label { display:block; color:#c0d2b7; font-size:13px; margin:14px 0 7px; }
 .gp-workout-logger .wl-custom :is(input,select) { width:100%; font-size:16px; min-height:45px; }
+.gp-workout-logger .wl-custom-icons { border:0; padding:0; margin:16px 0 0; min-width:0; }
+.gp-workout-logger .wl-custom-icons legend { color:#c0d2b7; font-size:13px; margin:0 0 7px; padding:0; }
+.gp-workout-logger .wl-custom-icons legend .wl-help { margin-inline-start:4px; }
+.gp-workout-logger .wl-custom-icons .wl-tile { min-height:52px; gap:3px; padding:5px 2px; font-size:10px; }
+.gp-workout-logger .wl-custom-icons :is(.wl-icon,.wl-activity-image) { width:23px; height:23px; }
 .gp-workout-logger .wl-custom .wl-primary { margin-top:20px; }
 .gp-workout-logger .wl-cancel, .gp-workout-logger .wl-cancel:is(:hover,:active) { display:flex; justify-content:center; align-items:center; min-height:48px; background:transparent; border:0; width:100%; color:#bed0b5; font-size:14px; box-shadow:none; }
 @container(max-width:350px) {

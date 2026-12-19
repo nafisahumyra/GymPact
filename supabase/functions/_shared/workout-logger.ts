@@ -8,7 +8,7 @@ const units: Record<string, string[]> = {
 };
 const muscleNames = new Set(["Abs", "Back", "Biceps", "Chest", "Legs", "Shoulders", "Triceps"]);
 export const workoutIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export type WorkoutActivity = { id: string; name: string; family: string };
+export type WorkoutActivity = { id: string; name: string; family: string; iconMuscle?: string };
 export type WorkoutMeasurement = { activityId: string; unit: string; amount: number; repsPerSet?: number };
 const normalize = (value: string) => value.trim().replace(/\s+/g, " ");
 
@@ -30,7 +30,8 @@ export function validateWorkoutDraft(rawMuscles: unknown, rawActivities: unknown
       if (!workoutIdPattern.test(entry.id) || !name || name.length > 40 || names.has(name.toLowerCase()) ||
         !["time", "distance", "repetitions"].includes(entry.family)) return null;
       names.add(name.toLowerCase());
-      activities.push({ id: entry.id, name, family: entry.family });
+      activities.push({ id: entry.id, name, family: entry.family,
+        ...(muscleNames.has(entry.iconMuscle) ? { iconMuscle: entry.iconMuscle } : {}) });
     }
     ids.add(entry.id);
   }

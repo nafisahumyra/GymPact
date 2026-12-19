@@ -30,6 +30,9 @@ test("credit comes only from the canonical selected activity and its single meas
   assert.equal(draft([],[],["Back"]).activity_name,"Back");
   assert.equal(draft([{id:"cardio"}],[{activityId:"cardio",unit:"kilometers",amount:1.609344}]).measurements[0].amount,1.609344);
   assert.equal(draft([{id:"cardio"}],[{activityId:"cardio",unit:"steps",amount:7}]),null);
+  assert.equal(draft([{...custom,iconMuscle:"Shoulders"}],[]).workout_activities[0].iconMuscle,"Shoulders");
+  assert.equal(draft([{...custom,iconMuscle:"not a muscle"}],[]).workout_activities[0].iconMuscle,undefined);
+  assert.equal(draft([{...pushups,iconMuscle:"Shoulders"}],[]).workout_activities[0].iconMuscle,undefined);
 });
 
 function fixture(tables) {
