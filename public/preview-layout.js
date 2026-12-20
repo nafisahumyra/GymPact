@@ -236,7 +236,24 @@ function openDevMonthlyCheckin(selectedDate, { fromCalendar = false, pactId } = 
 function openDevMonthlyProgressUpdate(commitment) {
   const month = state.month; const today = gymPactDay(new Date());
   if (!month || commitment?.userId !== athleteId || commitment?.trackingMode !== "track" || commitment.completedAt || month.status !== "active" || today < month.monthStart || today > month.monthEnd) return;
-  const label = commitment.goalType === "cumulative" ? "Progress" : "Current best";
+  if (commitment.goalType === "cumulative") {
+    GymPactMonthlyProgress.open({
+      commitment,
+      async saveProgress(draft) {
+        const {data,error} = await GymPactSupabase.getClient().functions.invoke("monthly-pacts", {
+          body:{action:"progress",pactId:month.id,sessionToken:token,userId:athleteId,dataEnvironment,...draft}
+        });
+        if (error || !data?.progressSaved) {
+          const details = data || await error?.context?.json?.().catch(() => null);
+          throw new Error(details?.error || "We couldn’t save that progress update. Please try again.");
+        }
+        return data;
+      },
+      async onSaved() { await loadPreview(); openDevMonthlyJourney(); }
+    });
+    return;
+  }
+  const label = "Current best";
   openDialog(`<form class="preview-modal" id="preview-monthly-progress-form"><div class="preview-modal-head"><h3>Update ${escapeHtml(label.toLowerCase())}</h3><button type="button" data-close-dialog>Cancel</button></div><label>${escapeHtml(label)} · ${escapeHtml(commitment.unit)}<input id="preview-monthly-progress-value" required inputmode="decimal" min="0" step="any" type="number" value="${escapeHtml(String(commitment.reportedProgress ?? 0))}"></label><label>Note <span class="preview-optional">optional</span><textarea id="preview-monthly-progress-note" maxlength="1000" rows="3" placeholder="How did it go?"></textarea></label><p class="preview-form-error" aria-live="polite"></p><div class="preview-modal-actions"><button type="button" data-close-dialog>Cancel</button><button class="preview-primary" type="submit">Save update</button></div></form>`);
   $("#preview-monthly-progress-form").addEventListener("submit", async event => { event.preventDefault(); const form = event.currentTarget; const value = Number($("#preview-monthly-progress-value").value); const note = $("#preview-monthly-progress-note").value.trim(); const error = form.querySelector(".preview-form-error"); const save = form.querySelector("button[type=submit]"); if (!Number.isFinite(value) || value < 0) { error.textContent = "Enter a finite value of zero or more."; return; } save.disabled = true; try { const result = await GymPactSupabase.getClient().functions.invoke("monthly-pacts", { body: { action: "progress", pactId: month.id, sessionToken: token, userId: athleteId, reportedProgress: value, note, dataEnvironment } }); if (result.error || result.data?.error) throw new Error(result.data?.error || "Couldn’t save that progress update."); closeActionDialog(); await loadPreview(); openDevMonthlyJourney(); } catch (saveError) { error.textContent = saveError?.message || "Couldn’t save that progress update."; } finally { save.disabled = false; } });
 }

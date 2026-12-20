@@ -199,8 +199,10 @@ serve(async request => {
       const date = `${local.year}-${String(local.month).padStart(2, "0")}-${String(local.day).padStart(2, "0")}`;
       const value = typeof body.reportedProgress === "number" ? body.reportedProgress : Number(body.reportedProgress);
       const note = typeof body.note === "string" ? body.note.trim() : "";
+      const requestId = body.requestId;
       if (pact.status !== "active" || date < pact.month_start || date > monthEnd(pact.month_start)) return json({ error: "Progress updates are available only on active Pact days." }, request, 400);
       if (!session.athlete_id || body.userId !== session.athlete_id || ![pact.created_by, pact.recipient_id].includes(body.userId)) return json({ error: "Only the goal owner can update this progress." }, request, 403);
+      if (requestId !== undefined && (typeof requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))) return json({ error: "Invalid progress request." }, request, 400);
       if (!Number.isFinite(value) || value < 0 || note.length > 1000) return json({ error: "Enter a finite progress value of zero or more." }, request, 400);
       const { data: commitment, error: commitmentError } = await admin.from("monthly_pact_commitments")
         .select("goal_type, tracking_mode, target, unit, completed_at").eq("monthly_pact_id", pact.id).eq("user_id", body.userId).maybeSingle();
@@ -210,8 +212,11 @@ serve(async request => {
       const bodyText = `${label} updated to ${value.toLocaleString("en-US", { maximumFractionDigits: 8 })} / ${Number(commitment.target).toLocaleString("en-US", { maximumFractionDigits: 8 })} ${commitment.unit}`;
       const { error: saveError } = await admin.rpc("record_monthly_numeric_progress", {
         p_monthly_pact_id: pact.id, p_user_id: body.userId, p_checkin_date: date,
-        p_reported_progress: value, p_body: bodyText, p_note: note || null
+        p_reported_progress: value, p_body: bodyText, p_note: note || null,
+        ...(requestId === undefined ? {} : {p_request_id: requestId})
       });
+      if (saveError?.code === "22023") return json({error:saveError.message},request,400);
+      if (saveError?.code === "23505") return json({error:"That progress request has already been used."},request,409);
       if (saveError) throw saveError;
       return json({ progressSaved: true }, request, 201);
     }

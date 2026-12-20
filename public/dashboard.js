@@ -4474,8 +4474,27 @@ function openMonthlyCheckin(date, { fromCalendar = false, pactId } = {}) {
 
 function openMonthlyProgressUpdate(commitment) {
     if (!canUpdateMonthlyProgress(commitment?.userId)) return;
+    if (commitment.goalType === "cumulative") {
+        const pactId = monthlyPact.id;
+        GymPactMonthlyProgress.open({
+            commitment,
+            async saveProgress(draft) {
+                if (monthlyPact?.id !== pactId || !canUpdateMonthlyProgress(commitment.userId)) {
+                    throw new Error("This progress update is no longer available.");
+                }
+                const {data,error} = await monthlyRequest("progress",{pactId,...draft});
+                if (error || !data?.progressSaved) {
+                    const details = data || await error?.context?.json?.().catch(() => null);
+                    throw new Error(details?.error || "We couldn’t save that progress update. Please try again.");
+                }
+                return data;
+            },
+            onSaved: () => loadMonthlyPact()
+        });
+        return;
+    }
     monthlyProgressCommitmentId = commitment.userId;
-    const label = commitment.goalType === "cumulative" ? "Progress" : "Current best";
+    const label = "Current best";
     modal("monthly-progress-title").textContent = `Update ${label.toLowerCase()}`;
     modal("monthly-progress-value-label").textContent = `${label} · ${commitment.unit}`;
     modal("monthly-progress-value").value = String(commitment.reportedProgress ?? 0);

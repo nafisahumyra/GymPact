@@ -10,12 +10,14 @@ import {setTimeout as wait} from "node:timers/promises";
 const root = resolve(import.meta.dirname,"..");
 const profile = await mkdtemp(join(tmpdir(),"gp-logger-browser-"));
 const ref = process.env.GYMPACT_LOGGER_REFERENCE;
+const monthRef = process.env.GYMPACT_MONTH_PROGRESS_REFERENCE;
 const server = createServer(async (req,res) => {
   try {
     let file = resolve(root,"."+new URL(req.url,"http://localhost").pathname);
     if (!file.startsWith(root+sep)) {res.writeHead(403).end();return;}
-    if (req.url === "/reference" && ref) {
-      const source = await readFile(ref,"utf8");
+    const referenceSource = req.url === "/reference" ? ref : req.url === "/month-reference" ? monthRef : null;
+    if (referenceSource) {
+      const source = await readFile(referenceSource,"utf8");
       // Only load the reference's scoped styles and content, not its widget
       // host integration or remote dependencies.
       const styles = source.slice(0,source.indexOf("</style>")+8);
@@ -24,11 +26,12 @@ const server = createServer(async (req,res) => {
       return;
     }
     let contents = await readFile(file);
-    if (req.url === "/public/dashboard.html?workout-edit-fixture") {
+    if (["/public/dashboard.html?workout-edit-fixture","/public/preview-layout.html?workout-edit-fixture"].includes(req.url)) {
       const fixture = await readFile(join(root,"tests/workout-activity-fixture.js"),"utf8");
+      const script = req.url.includes("preview-layout") ? "preview-layout.js" : "dashboard.js";
       contents = contents.toString()
         .replace(/<script src="(?:https:[^"]+|supabase-config\.js|supabase-client\.js|protected-page-guard\.js[^"]*)"><\/script>/g,"")
-        .replace("</body>",`<script>${fixture}</script><script src="dashboard.js"></script></body>`);
+        .replace("</body>",`<script>${fixture}</script><script src="${script}"></script></body>`);
     }
     const type = {".css":"text/css",".js":"text/javascript",".html":"text/html"}[extname(file)];
     res.writeHead(200,{"content-type":type || "application/octet-stream"}).end(contents);
@@ -219,6 +222,109 @@ try {
   assert.deepEqual(await run('workoutEditRequests[0].measurements'),[{activityId:"cardio",unit:"miles",amount:2.5}]);
   await eventually(() => run('document.querySelector(".activity-timestamp")?.textContent.includes("11:23")'));
   console.log("Passed Activity Edit: backdate displayed workout across New York midnight");
+  for (const width of [390,320]) {
+    await screen(width,780);
+    const pairs = [
+      [".update-form",".mp-form",["paddingTop","paddingLeft","fontFamily"]],
+      [".update-form h2",".mp-form h2",["fontSize","fontWeight","lineHeight","letterSpacing","marginBottom"]],
+      [".header label",".mp-header label",["fontSize","fontWeight"]],
+      [".control-row button",".mp-row button",["width","height","borderRadius","borderTopColor"]],
+      [".current",".mp-current",["fontSize","fontWeight","lineHeight","letterSpacing","color"]],
+      ["textarea",".mp-note textarea",["minHeight","fontSize","backgroundColor","borderRadius","paddingTop"]],
+      [".actions .save",".mp-actions .mp-save",["minHeight","fontSize","fontWeight","backgroundColor","borderRadius"]]
+    ];
+    let expected;
+    if (monthRef) {
+      await load("/month-reference");
+      expected = await Promise.all(pairs.map(([source,,keys])=>run(metrics("#gp-chosen-progress "+source,keys))));
+    }
+    await load("/tests/monthly-progress-browser.html");
+    const openProgress = () => run('document.querySelector("#progress-open").click()');
+    await openProgress();
+    if (expected) assert.deepEqual(await Promise.all(pairs.map(([,actual,keys])=>run(metrics(actual,keys)))),expected);
+    await snapshot("month-progress-"+width);
+    const edit = (selector,value) => run(`{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event("input",{bubbles:true}));}`);
+    const click = selector => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    const sliderKey = key => run(`document.querySelector("#mp-slider").dispatchEvent(new KeyboardEvent("keydown",{key:${JSON.stringify(key)},cancelable:true}));`);
+    const amount = () => run('document.querySelector("#mp-value").value');
+    const range = () => run('document.querySelector("#mp-slider").value');
+    assert.equal(await amount(),"7");
+    await edit("#mp-slider","7.28"); assert.equal(await amount(),"7.5");
+    await click(".mp-plus"); assert.equal(await amount(),"8.5");
+    await click(".mp-minus"); assert.equal(await amount(),"7.5");
+    await edit("#mp-value","3.7"); assert.equal(await range(),"3.7");
+    assert.equal(await run('document.querySelector(".mp-percentage").textContent'),"19% complete");
+    await sliderKey("ArrowLeft"); assert.equal(await amount(),"3.5");
+    await sliderKey("ArrowRight"); assert.equal(await amount(),"4");
+    await sliderKey("PageUp"); assert.equal(await amount(),"6.5");
+    await sliderKey("PageDown"); assert.equal(await amount(),"4");
+    await sliderKey("End"); assert.equal(await amount(),"20");
+    assert.equal(await run('document.querySelector(".mp-plus").disabled'),true);
+    await sliderKey("Home"); assert.equal(await amount(),"0");
+    assert.equal(await run('document.querySelector(".mp-minus").disabled'),true);
+    await edit("#mp-value","3.75"); assert.equal(await run('document.querySelector(".mp-save").disabled'),true);
+    await edit("#mp-value","21"); assert.equal(await run('document.querySelector(".mp-save").disabled'),true);
+    await edit("#mp-value","");
+    await run('document.querySelector("#mp-value").focus();document.querySelector("#mp-note").focus()');
+    assert.equal(await amount(),"");
+    await edit("#mp-value","3.5");
+    await edit("#mp-note","Discard this draft");
+    await screen(width,355);
+    await run('document.querySelector("#mp-note").focus();document.querySelector(".gp-month-progress").scrollTop=10000');
+    assert.equal(await run('document.querySelector(".mp-save").getBoundingClientRect().bottom < innerHeight'),true);
+    await screen(width,780);
+    await run('document.querySelector("#mp-value").focus();document.querySelector("#mp-value").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",cancelable:true}))');
+    assert.equal(await run('progressRequests.length+progressEntries.size'),0);
+    await click(".mp-cancel");
+    await eventually(() => run('!document.querySelector(".gp-month-progress")'));
+    assert.equal(await run('fixtureProgress.reportedProgress'),7);
+    await openProgress(); assert.equal(await amount(),"7");
+    assert.equal(await run('document.querySelector("#mp-note").value'),"");
+    await edit("#mp-value","9"); await edit("#mp-note","Test note");
+    await run('document.querySelector(".mp-save").click();document.querySelector(".mp-save").click()');
+    await eventually(() => run('document.querySelector(".mp-save-error").textContent.includes("Response lost")'));
+    assert.equal(await run('progressRequests.length'),1);
+    assert.equal(await amount(),"9");
+    assert.equal(await run('document.querySelector("#fixture-total").textContent'),"7");
+    await click(".mp-save");
+    await eventually(() => run('!document.querySelector(".gp-month-progress")'));
+    assert.deepEqual(await run('[progressRequests.length,progressEntries.size,progressRequests[0].requestId===progressRequests[1].requestId,document.querySelector("#fixture-total").textContent,document.querySelector("#fixture-journey").textContent]'),[2,1,true,"9","Test note"]);
+    await openProgress(); await sliderKey("Home"); await click(".mp-save");
+    await eventually(() => run('!document.querySelector(".gp-month-progress")'));
+    assert.equal(await run('fixtureProgress.reportedProgress'),0);
+    await run('fixtureProgress={goalType:"cumulative",target:60,unit:"minutes",reportedProgress:61.125}');
+    await openProgress(); assert.equal(await amount(),"61.125"); assert.equal(await range(),"60");
+    await edit("#mp-note","Note without a numeric change");
+    await click(".mp-save");
+    await eventually(() => run('!document.querySelector(".gp-month-progress")'));
+    assert.equal(await run('fixtureProgress.reportedProgress'),61.125);
+    await run('fixtureProgress.goalType="single"'); await openProgress();
+    assert.equal(await run('document.querySelector(".gp-month-progress")===null'),true);
+    console.log(`Passed month progress visuals, draft/cancel, keyboard, bounds and retry at ${width}px`);
+  }
+  for (const [page,card,person,update,total,journey,environment] of [
+    ["dashboard",".home-month-shortcut",".home-month-journey-people button",".home-month-journey-progress-update",".home-month-journey-progress-meta strong",".home-month-journey-entry-note",null],
+    ["preview-layout","[data-open-monthly-journey]","[data-journey-person]","[data-update-dev-monthly-progress]",".journey-progress-meta strong",".journey-entry-note","dev"]
+  ]) {
+    await screen(390,780);
+    await send("Page.navigate",{url:base+`/public/${page}.html?workout-edit-fixture`});
+    const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
+    const queryAll = selector => `document.querySelectorAll(${JSON.stringify(selector)})`;
+    await eventually(() => run(`location.pathname==="/public/${page}.html" && document.readyState==="complete"`));
+    await run(page==="dashboard" ? "loadMonthlyPact({preserveOnError:true})" : "loadPreview()");
+    assert.equal(await run(`${query(card)}!==null`),true,`${page}: Home month card present`);
+    await run(`${query(card)}.click(); ${queryAll(person)}[1].click()`);
+    assert.equal(await run(`${query(update)}===null`),true, `${page}: partner cannot edit`);
+    await run(`${queryAll(person)}[0].click(); ${query(update)}.click()`);
+    await run(`const amount=document.querySelector("#mp-value"); amount.value="9"; amount.dispatchEvent(new Event("input")); document.querySelector("#mp-note").value="Fixture Journey note"; document.querySelector(".mp-save").click();`);
+    await eventually(() => run(`${query(journey)}?.textContent==="Fixture Journey note"`));
+    assert.match(await run(`${query(total)}.textContent`),/^9\s*\//);
+    assert.equal(await run('fixtureMonthlyRequests[0].dataEnvironment ?? null'),environment);
+    await run(`(async()=>{activityFixtureMonth.commitments[0].goalType="single"; await ${page === "dashboard" ? "loadMonthlyPact()" : "loadPreview().then(openDevMonthlyJourney)"}; ${query(update)}.click()})()`);
+    assert.equal(await run('document.querySelector(".gp-month-progress")===null'),true);
+    assert.match(await run(`${page === "dashboard" ? 'document.getElementById("monthly-progress-title")' : 'document.querySelector("#preview-monthly-progress-form h3")'}.textContent`),/Update current best/i);
+    console.log(`Passed ${page} monthly integration: readonly partner, saved Progress and Journey, original Current best`);
+  }
 } finally {
   ws?.close();
   chrome.kill();

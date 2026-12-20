@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/public/style.css">
+<link rel="stylesheet" href="/public/dashboard.css">
+<link rel="stylesheet" href="/public/monthly-progress.css">
+<body class="dashboard-page">
+<button id="progress-open" type="button">Update</button><output id="fixture-total">7</output>
+<ol id="fixture-journey"></ol>
+<script src="/public/monthly-progress.js"></script>
+<script>
+window.fixtureProgress = {goalType:"cumulative",target:20,reportedProgress:7,unit:"miles"};
+window.progressRequests = [];
+window.progressEntries = new Map();
+let disconnect = true;
+document.querySelector("#progress-open").onclick = () => GymPactMonthlyProgress.open({
+  commitment:fixtureProgress,
+  async saveProgress(payload) {
+    progressRequests.push(payload);
+    if (!progressEntries.has(payload.requestId)) {
+      progressEntries.set(payload.requestId,payload);
+      fixtureProgress.reportedProgress = payload.reportedProgress;
+    }
+    if (disconnect) { disconnect=false; throw new Error("Response lost; try again."); }
+    return {progressSaved:true};
+  },
+  onSaved() {
+    document.querySelector("#fixture-total").textContent=fixtureProgress.reportedProgress;
+    document.querySelector("#fixture-journey").replaceChildren(...[...progressEntries.values()].map(entry=>{
+      const item=document.createElement("li"); item.textContent=entry.note || String(entry.reportedProgress); return item;
+    }));
+  }
+});
+</script>
+</body></html>
