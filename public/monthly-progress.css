@@ -33,7 +33,7 @@ html:has(.gp-month-progress[open]) { overflow:hidden; }
 .gp-month-progress button:disabled { opacity:.3; cursor:default; }
 .gp-month-progress .mp-value-group { display:flex; align-items:baseline; justify-content:center; gap:5px; flex:1; min-width:0; }
 .gp-month-progress .mp-current {
-  width:calc(var(--digits,1) * .63em + .15em); min-width:1em; max-width:min(4.4em,100%); flex:0 1 auto;
+  width:var(--mp-value-width,1em); min-width:1em; max-width:min(4.4em,64%); flex:0 0 auto;
   padding:0 1px; border:0; border-radius:5px; background:transparent; color:var(--mp-accent);
   font:750 clamp(28px,9vw,38px)/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   font-variant-numeric:tabular-nums; letter-spacing:-.03em; text-align:center;
@@ -41,7 +41,7 @@ html:has(.gp-month-progress[open]) { overflow:hidden; }
 }
 .gp-month-progress .mp-current:focus-visible { box-shadow:0 2px 0 var(--mp-accent); }
 .gp-month-progress .mp-current[aria-invalid=true] { box-shadow:0 2px 0 #e7b98e; }
-.gp-month-progress .mp-target { color:var(--mp-muted); font-size:14px; overflow-wrap:anywhere; min-width:0; }
+.gp-month-progress .mp-target { --mp-target-size:14px; color:var(--mp-muted); font-size:var(--mp-target-fit,var(--mp-target-size)); min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .gp-month-progress .mp-range-wrap { margin-top:24px; }
 .gp-month-progress .mp-slider {
   appearance:none; -webkit-appearance:none; width:100%; height:28px; margin:0;
@@ -79,6 +79,6 @@ html:has(.gp-month-progress[open]) { overflow:hidden; }
   .gp-month-progress .mp-control { padding:0; }
   .gp-month-progress .mp-row { gap:6px; }
   .gp-month-progress .mp-step { flex-basis:52px; width:52px; height:38px; }
-  .gp-month-progress .mp-target { font-size:12px; }
+  .gp-month-progress .mp-target { --mp-target-size:12px; }
 }
 @media(prefers-reduced-motion:reduce) { .gp-month-progress * { transition:none!important; } }

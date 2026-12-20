@@ -222,7 +222,7 @@ try {
   assert.deepEqual(await run('workoutEditRequests[0].measurements'),[{activityId:"cardio",unit:"miles",amount:2.5}]);
   await eventually(() => run('document.querySelector(".activity-timestamp")?.textContent.includes("11:23")'));
   console.log("Passed Activity Edit: backdate displayed workout across New York midnight");
-  for (const width of [390,320]) {
+  for (const width of [390,360,320]) {
     await screen(width,780);
     const pairs = [
       [".update-form",".mp-form",["paddingTop","paddingLeft","fontFamily"]],
@@ -249,6 +249,11 @@ try {
     const amount = () => run('document.querySelector("#mp-value").value');
     const range = () => run('document.querySelector("#mp-slider").value');
     assert.equal(await amount(),"7");
+    await edit("#mp-value","17.5");
+    assert.equal(await run(`(() => {
+      const label=document.querySelector(".mp-target"), text=label.firstElementChild;
+      return getComputedStyle(label).whiteSpace==="nowrap" && text.getBoundingClientRect().width<=label.clientWidth+1;
+    })()`),true,`Full target label fits on one line at ${width}px`);
     await edit("#mp-slider","7.28"); assert.equal(await amount(),"7.5");
     await click(".mp-plus"); assert.equal(await amount(),"8.5");
     await click(".mp-minus"); assert.equal(await amount(),"7.5");

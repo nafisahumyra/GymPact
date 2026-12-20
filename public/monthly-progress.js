@@ -36,7 +36,7 @@
                   <button class="mp-step mp-minus" type="button">−</button>
                   <div class="mp-value-group">
                     <input class="mp-current" id="mp-value" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" maxlength="40" aria-describedby="mp-error">
-                    <span class="mp-target"></span>
+                    <span class="mp-target"><span></span></span>
                   </div>
                   <button class="mp-step mp-plus" type="button">+</button>
                 </div>
@@ -60,6 +60,7 @@
         const form = q("form"), input = q("#mp-value"), slider = q("#mp-slider"), note = q("#mp-note");
         const minus = q(".mp-minus"), plus = q(".mp-plus"), save = q(".mp-save"), cancel = q(".mp-cancel");
         const error = q("#mp-error"), saveError = q(".mp-save-error"), heading = q("h2");
+        const valueGroup = q(".mp-value-group"), targetLabel = q(".mp-target"), targetTextNode = q(".mp-target span");
         const miles = /^(mi|mile|miles)$/i.test(unit);
         const savedText = plain(saved), targetText = plain(target);
         const decimals = value => value.split(".")[1]?.length || 0;
@@ -74,7 +75,8 @@
         slider.setAttribute("aria-label",`Progress slider in ${unit}, half-unit increments`);
         minus.setAttribute("aria-label",`Decrease progress by 1 ${miles ? "mile" : unit}`);
         plus.setAttribute("aria-label",`Increase progress by 1 ${miles ? "mile" : unit}`);
-        q(".mp-target").textContent = `/ ${display.format(target)} ${unit}`;
+        targetTextNode.textContent = `/ ${display.format(target)} ${unit}`;
+        targetLabel.title = targetTextNode.textContent;
         q(".mp-scale span:nth-child(2)").textContent = display.format(target / 2);
         q(".mp-scale span:last-child").textContent = `${display.format(target)} ${unit}`;
 
@@ -90,9 +92,21 @@
             const value = parse();
             save.disabled = busy || value === null || (value === saved && !note.value.trim());
         }
+        function fitTarget() {
+            if (!valueGroup.clientWidth) return;
+            targetLabel.style.removeProperty("--mp-target-fit");
+            const gap = parseFloat(getComputedStyle(valueGroup).columnGap) || 0;
+            const available = valueGroup.clientWidth - input.getBoundingClientRect().width - gap;
+            const natural = targetTextNode.getBoundingClientRect().width;
+            if (natural > available) {
+                const size = parseFloat(getComputedStyle(targetLabel).fontSize);
+                targetLabel.style.setProperty("--mp-target-fit",`${Math.max(9,Math.floor(size * available / natural * 10) / 10)}px`);
+            }
+        }
         function render({keepText = false} = {}) {
             if (!keepText) input.value = plain(draft);
-            input.style.setProperty("--digits",Math.max(1,input.value.length));
+            input.style.setProperty("--mp-value-width",`${Math.max(1,.16 + [...input.value].reduce((width,char) => width + (/[.,]/.test(char) ? .28 : .61),0))}em`);
+            fitTarget();
             const invalid = parse() === null;
             input.setAttribute("aria-invalid",String(invalid));
             error.hidden = !invalid;
@@ -160,6 +174,7 @@
                 event.clientY < bounds.top || event.clientY > bounds.bottom) dismiss();
         });
         const viewport = window.visualViewport;
+        const resize = new ResizeObserver(fitTarget);
         function fit() {
             if (!viewport || viewport.scale !== 1) return;
             dialog.style.setProperty("--mp-viewport",`${Math.max(1,viewport.height - 24)}px`);
@@ -168,6 +183,7 @@
         }
         dialog.addEventListener("close",() => {
             active = null;
+            resize.disconnect();
             viewport?.removeEventListener("resize",fit);
             viewport?.removeEventListener("scroll",fit);
             dialog.remove();
@@ -206,6 +222,8 @@
         render();
         dialog.showModal();
         fit();
+        fitTarget();
+        resize.observe(valueGroup);
         viewport?.addEventListener("resize",fit);
         viewport?.addEventListener("scroll",fit);
         heading.focus({preventScroll:true});
