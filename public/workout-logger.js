@@ -132,13 +132,21 @@
         const modal = element("dialog","gp-workout-logger");
         modal.dataset.step = "1";
         modal.setAttribute("aria-labelledby","wl-heading");
+        const notesSection = `<section class="wl-section wl-notes-section">
+            <div class="wl-section-head"><h2 class="wl-notes-head">${icon("notes")}<label for="wl-notes">Workout notes</label></h2><span class="wl-help">Optional</span></div>
+            <textarea class="wl-notes" id="wl-notes" data-wl="notes" placeholder="How did it go? Add highlights or anything to remember." rows="3"></textarea>
+        </section>`;
         modal.innerHTML = `
           <div class="wl-body">
             <header class="wl-header">
-              <div class="wl-header-row"><h1 id="wl-heading" data-wl="heading" tabindex="-1" autofocus>${workout ? "Edit workout" : "Add workout"}</h1><span class="wl-number" data-wl="number" aria-live="polite">1 of 2</span><button type="button" class="wl-ghost wl-close" data-wl="close" aria-label="Close workout logger">×</button></div>
-              <div class="wl-track" aria-hidden="true"><span></span><span></span></div>
+              <div class="wl-header-row"><h1 id="wl-heading" data-wl="heading" tabindex="-1" autofocus>${workout ? "Edit workout" : "Add workout"}</h1><span class="wl-number" data-wl="number" aria-live="polite" ${workout ? "hidden" : ""}>1 of 2</span><button type="button" class="wl-ghost wl-close" data-wl="close" aria-label="Close workout logger">×</button></div>
+              <div class="wl-track" aria-hidden="true" ${workout ? "hidden" : ""}><span></span><span></span></div>
             </header>
             <div data-panel="1">
+              ${workout && localDate ? `<section class="wl-section">
+                <div class="wl-section-head"><h2><label for="wl-date">Workout date and time</label></h2><span class="wl-help" id="wl-time-zone">New York time</span></div>
+                <input id="wl-date" type="datetime-local" data-wl="date" aria-describedby="wl-time-zone">
+              </section>` : ""}
               <section class="wl-section" aria-label="Workout activities">
                 <div class="wl-section-head"><h2>Muscle groups</h2><span class="wl-help">Select all that apply</span></div>
                 <div class="wl-muscles" data-wl="muscles"></div>
@@ -150,6 +158,7 @@
                 <div class="wl-section-head"><h2>Workout details</h2><span class="wl-help">Optional</span></div>
                 <div class="wl-details" data-wl="details"></div>
               </section>
+              ${workout ? notesSection : ""}
             </div>
             <div data-panel="2" hidden>
               <section class="wl-section" aria-label="Workout summary">
@@ -169,17 +178,13 @@
                 <input type="file" accept="image/*" hidden data-wl="file" aria-label="Select proof photo">
                 <p class="wl-notice" data-wl="photo-error" role="alert"></p>
               </section>
-              <section class="wl-section wl-notes-section">
-                <div class="wl-section-head"><h2 class="wl-notes-head">${icon("notes")}<label for="wl-notes">Workout notes</label></h2><span class="wl-help">Optional</span></div>
-                <textarea class="wl-notes" id="wl-notes" data-wl="notes" placeholder="How did it go? Add highlights or anything to remember." rows="3"></textarea>
-              </section>
-              <section class="wl-section" data-wl="date-section" hidden><label for="wl-date">Workout date and time</label><input id="wl-date" type="datetime-local" data-wl="date"></section>
+              ${workout ? "" : notesSection}
             </div>
             <footer class="wl-footer">
               <div class="wl-actions">
                 <button type="button" class="wl-back" data-wl="back" hidden>${icon("left")}Back</button>
-                <button type="button" class="wl-primary" data-wl="continue">Continue${icon("right")}</button>
-                <button type="button" class="wl-primary" data-wl="save" hidden>${workout ? "Save changes" : "Save workout"}</button>
+                <button type="button" class="wl-primary" data-wl="continue" ${workout ? "hidden" : ""}>Continue${icon("right")}</button>
+                <button type="button" class="wl-primary" data-wl="save" ${workout ? "" : "hidden"}>${workout ? "Save changes" : "Save workout"}</button>
               </div>
               <p class="wl-status" data-wl="status" aria-live="polite"></p><p class="wl-notice" data-wl="error" role="alert"></p>
             </footer>
@@ -203,8 +208,7 @@
         addExercise.innerHTML = icon("plus") + "<span>Add exercise</span>";
         $("notes").value = workout?.notes || "";
         $("photo-section").hidden = !!workout;
-        $("date-section").hidden = !workout || !localDate;
-        if (localDate) $("date").value = localDate.value;
+        if (workout && localDate) $("date").value = localDate.value;
 
         function toggleActivity(id, enabled) {
             if (enabled) {
@@ -452,7 +456,8 @@
             if (saving || preparing || !validDetails() || (!workout && !photo) || !selectedNames().length) return;
             const sessionToken = sessionStorage.getItem("gymPactSessionToken");
             if (!sessionToken) { $("error").textContent = "Unlock GymPact again before saving."; return; }
-            const loggedAt = localDate && $("date").value !== localDate.value ? localDate.parse($("date").value) : workout?.logged_at;
+            const dateField = $("date");
+            const loggedAt = dateField && dateField.value !== localDate.value ? localDate.parse(dateField.value) : workout?.logged_at;
             if (workout && (!loggedAt || new Date(loggedAt) > new Date())) { $("error").textContent = "Choose a valid date that isn’t in the future."; return; }
             const payload = {
                 sessionToken,userId,dataEnvironment:environment,muscles:[...selectedMuscles],
@@ -466,7 +471,8 @@
                 request.append("photo",photo,"workout-proof.jpg");
             }
             saving = true; $("error").textContent = ""; updateControls();
-            modal.querySelector('[data-panel="2"]').inert = true;
+            const activePanel = modal.querySelector(`[data-panel="${page}"]`);
+            activePanel.inert = true;
             try {
                 const {data,error} = await window.GymPactSupabase.getClient().functions.invoke(workout ? "edit-workout" : "create-workout",{body:request});
                 if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || "Couldn’t save the workout. Try again.");
@@ -474,7 +480,7 @@
                 saved = data;
             } catch (error) { $("error").textContent = error.message || "Couldn’t save the workout. Try again."; }
             finally {
-                saving = false; modal.querySelector('[data-panel="2"]').inert = false; updateControls();
+                saving = false; activePanel.inert = false; updateControls();
             }
             if (saved) {
                 modal.close();

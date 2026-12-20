@@ -2563,7 +2563,7 @@ function renderActivityWorkouts() {
                 const edit = document.createElement("button");
                 edit.type = "button";
                 edit.textContent = "Edit";
-                edit.addEventListener("click", () => openWorkoutEditor(workout));
+                edit.addEventListener("click", () => openWorkoutEditor(workout, toggle));
                 const remove = document.createElement("button");
                 remove.type = "button";
                 remove.textContent = "Delete workout";
@@ -2809,7 +2809,7 @@ function createEditMeasurementRow(measurement) {
 
 }
 
-function openWorkoutEditor(workout) {
+function openWorkoutEditor(workout, returnFocus) {
 
     closeActivityMenus();
     if (Array.isArray(workout.workout_activities)) {
@@ -2817,7 +2817,14 @@ function openWorkoutEditor(workout) {
             userId: sessionStorage.getItem("gymPactSelectedAthleteId"),
             workout: {...workout, muscles:parseActivityMuscles(workout.muscles)},
             localDate: GymPactWorkoutLogger.editDate(workout.logged_at),
-            onSave: refreshAfterWorkoutChange
+            returnFocus,
+            onSave: async result => {
+                const updated = result.workout;
+                activityWorkouts = activityWorkouts.map(row => row.id === workout.id ? {...row, ...updated, id: row.id} : row)
+                    .sort((a,b) => new Date(b.logged_at) - new Date(a.logged_at));
+                renderActivityWorkouts();
+                await refreshAfterWorkoutChange(result);
+            }
         });
         return;
     }

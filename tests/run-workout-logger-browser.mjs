@@ -23,7 +23,13 @@ const server = createServer(async (req,res) => {
       res.writeHead(200,{"content-type":"text/html"}).end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style>${styles}${markup}`);
       return;
     }
-    const contents = await readFile(file);
+    let contents = await readFile(file);
+    if (req.url === "/public/dashboard.html?workout-edit-fixture") {
+      const fixture = await readFile(join(root,"tests/workout-activity-fixture.js"),"utf8");
+      contents = contents.toString()
+        .replace(/<script src="(?:https:[^"]+|supabase-config\.js|supabase-client\.js|protected-page-guard\.js[^"]*)"><\/script>/g,"")
+        .replace("</body>",`<script>${fixture}</script><script src="dashboard.js"></script></body>`);
+    }
     const type = {".css":"text/css",".js":"text/javascript",".html":"text/html"}[extname(file)];
     res.writeHead(200,{"content-type":type || "application/octet-stream"}).end(contents);
   } catch {res.writeHead(404).end();}
@@ -193,6 +199,26 @@ try {
     await eventually(() => run('!document.querySelector(".gp-workout-logger") && document.activeElement.id === "launch"'));
     console.log(`Passed visual measurements and logger flow at ${width}px`);
   }
+  await screen(390,780);
+  await send("Page.navigate",{url:base+"/public/dashboard.html?workout-edit-fixture"});
+  await eventually(() => run('location.search === "?workout-edit-fixture" && document.readyState === "complete"'));
+  await run('document.getElementById("activity-tab").click()');
+  await eventually(() => run('document.querySelector(".activity-card-menu-toggle") !== null'));
+  await run('document.querySelector(".activity-card-menu-toggle").click(); document.querySelector(".activity-card-menu button").click()');
+  assert.equal(await run('document.querySelector(".gp-workout-logger h1").textContent'),"Edit workout");
+  assert.equal(await run('document.getElementById("wl-date").value'),"2025-01-03T00:23");
+  assert.equal(await run('document.getElementById("wl-date").getBoundingClientRect().height > 0'),true);
+  assert.equal(await run('document.getElementById("wl-date").getBoundingClientRect().bottom < innerHeight'),true);
+  const save = 'document.querySelector("[data-wl=save]").click()';
+  await run('document.getElementById("wl-date").value="2090-01-02T23:23";'+save);
+  assert.equal(await run('workoutEditRequests.length'),0);
+  await run('document.getElementById("wl-date").value="2025-01-02T23:23";'+save);
+  await eventually(() => run('workoutEditRequests.length===1 && !document.querySelector(".gp-workout-logger")'));
+  assert.equal(await run('workoutEditRequests[0].loggedAt'),"2025-01-03T04:23:00.000Z");
+  assert.equal(await run('workoutEditRequests[0].notes'),"Keep original notes");
+  assert.deepEqual(await run('workoutEditRequests[0].measurements'),[{activityId:"cardio",unit:"miles",amount:2.5}]);
+  await eventually(() => run('document.querySelector(".activity-timestamp")?.textContent.includes("11:23")'));
+  console.log("Passed Activity Edit: backdate displayed workout across New York midnight");
 } finally {
   ws?.close();
   chrome.kill();
