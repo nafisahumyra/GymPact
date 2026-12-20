@@ -135,7 +135,7 @@
         modal.innerHTML = `
           <div class="wl-body">
             <header class="wl-header">
-              <div class="wl-header-row"><h1 id="wl-heading">${workout ? "Edit workout" : "Add workout"}</h1><span class="wl-number" data-wl="number" aria-live="polite">1 of 2</span><button type="button" class="wl-ghost wl-close" data-wl="close" aria-label="Close workout logger">×</button></div>
+              <div class="wl-header-row"><h1 id="wl-heading" data-wl="heading" tabindex="-1" autofocus>${workout ? "Edit workout" : "Add workout"}</h1><span class="wl-number" data-wl="number" aria-live="polite">1 of 2</span><button type="button" class="wl-ghost wl-close" data-wl="close" aria-label="Close workout logger">×</button></div>
               <div class="wl-track" aria-hidden="true"><span></span><span></span></div>
             </header>
             <div data-panel="1">
@@ -267,7 +267,7 @@
                 remove.onclick = () => {
                     toggleActivity(id,false);
                     renderSelection(); renderDetails();
-                    ([...modal.querySelectorAll("[data-choice]")].find(b => b.dataset.choice === id) || $("close")).focus({preventScroll:true});
+                    ([...modal.querySelectorAll("[data-choice]")].find(b => b.dataset.choice === id) || $("heading")).focus({preventScroll:true});
                 };
                 top.append(remove);
                 const input = (key,label,placeholder) => {
@@ -338,7 +338,7 @@
             $("error").textContent = "";
             updateControls();
             body.scrollTop = 0;
-            $("close").focus({preventScroll:true});
+            $("heading").focus({preventScroll:true});
         }
         $("continue").onclick = () => changePage(2);
         $("back").onclick = () => changePage(1);
@@ -488,7 +488,7 @@
         fitViewport();
         viewport?.addEventListener("resize",fitViewport);
         viewport?.addEventListener("scroll",fitViewport);
-        $("close").focus({preventScroll:true});
+        $("heading").focus({preventScroll:true});
     }
 
     async function remove(workout, userId, environment) {

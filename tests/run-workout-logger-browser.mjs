@@ -105,6 +105,10 @@ try {
       assert.deepEqual(await get("#wl-heading",["fontSize","fontWeight","lineHeight","letterSpacing"]),reference[1]);
     }
     assert.equal(await js('return $("details").children.length'),1);
+    assert.equal(await js('return document.activeElement === $("heading") && ! $("close").matches(":focus-visible")'),true);
+    await send("Input.dispatchKeyEvent",{type:"keyDown",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
+    await send("Input.dispatchKeyEvent",{type:"keyUp",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
+    assert.equal(await js('return document.activeElement === $("close")'),true);
     const assets = {
       Abs:"Ab.png",Back:"back.png",Biceps:"Bicep.png",Chest:"chest.png",Legs:"Leg.png",
       Shoulders:"shoulder.png",Triceps:"triecep.png",boxing:"Boxing.png",cardio:"Cardio.png",
@@ -131,6 +135,7 @@ try {
     assert.equal(await js('return [...$("activities").children].find(b=>b.textContent==="Swimming").querySelector("img").src.split("/").at(-1)'),"shoulder.png");
     await snapshot("page-one-"+width);
     await js('click("continue");$("notes").value="Draft preserved";click("back");click("continue")');
+    assert.equal(await js('return document.activeElement === $("heading") && ! $("close").matches(":focus-visible")'),true);
     assert.equal(await js('return $("notes").value'),"Draft preserved");
     assert.equal(await js('return $("summary").textContent'),"Back · Swimming");
     assert.match(await js('return $("measures").textContent'),/Pushups · 3 × 10 reps/);
