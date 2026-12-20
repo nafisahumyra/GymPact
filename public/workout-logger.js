@@ -7,7 +7,7 @@
     const muscles = ["Abs","Back","Biceps","Chest","Legs","Shoulders","Triceps"];
     const activityImages = new Map(Object.entries({
         Abs:"Ab.png", Back:"back.png", Biceps:"Bicep.png", Chest:"chest.png",
-        Legs:"Leg.png", Shoulders:"shoulder.png", Triceps:"triecep.png",
+        Legs:"Leg.png", Shoulders:"shoulder.png?v=2", Triceps:"triecep.png",
         boxing:"Boxing.png", cardio:"Cardio.png", hiit:"HIIT.png",
         pullups:"Pullup.png", pushups:"pushup.png"
     }));

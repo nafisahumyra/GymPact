@@ -131,7 +131,7 @@ try {
     };
     const assetIds = JSON.stringify(Object.keys(assets));
     await eventually(() => js(`return ${assetIds}.every(id=>{ const image=choice(id)?.querySelector("img"); return image?.complete && image.naturalWidth > 0; })`));
-    assert.deepEqual(await js(`return Object.fromEntries(${assetIds}.map(id=>[id,choice(id).querySelector("img").src.split("/").at(-1)]))`),assets);
+    assert.deepEqual(await js(`return Object.fromEntries(${assetIds}.map(id=>[id,new URL(choice(id).querySelector("img").src).pathname.split("/").at(-1)]))`),assets);
     await js(`choice("Back").click();document.querySelector('[aria-label="Remove Workout duration measurement"]').click();
       choice("pushups").click();unit("Pushups","sets_reps");input("Pushups sets","3");input("Pushups reps per set","10");
       choice("pushups").click();choice("pushups").click();
@@ -147,7 +147,7 @@ try {
       document.querySelector(".wl-add").click();$("name").value="Cancel me";click("cancel");`);
     assert.equal(await js('return $("details").children.length'),3);
     assert.equal(await js('return [...$("activities").children].some(b=>b.textContent.includes("Cancel me"))'),false);
-    assert.equal(await js('return [...$("activities").children].find(b=>b.textContent==="Swimming").querySelector("img").src.split("/").at(-1)'),"shoulder.png");
+    assert.equal(await js('return new URL([...$("activities").children].find(b=>b.textContent==="Swimming").querySelector("img").src).pathname.split("/").at(-1)'),"shoulder.png");
     await snapshot("page-one-"+width);
     await js('click("continue");$("notes").value="Draft preserved";click("back");click("continue")');
     assert.equal(await js('return document.activeElement === $("heading") && ! $("close").matches(":focus-visible")'),true);
@@ -193,7 +193,7 @@ try {
     ]);
     await eventually(() => run('!document.querySelector(".gp-workout-logger")'));
     await run('document.querySelector("#launch").focus(); document.querySelector("#launch").click()');
-    assert.equal(await js('return [...$("activities").children].find(b=>b.textContent==="Swimming").querySelector("img").src.split("/").at(-1)'),"shoulder.png");
+    assert.equal(await js('return new URL([...$("activities").children].find(b=>b.textContent==="Swimming").querySelector("img").src).pathname.split("/").at(-1)'),"shoulder.png");
     await send("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
     await send("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
     await eventually(() => run('!document.querySelector(".gp-workout-logger") && document.activeElement.id === "launch"'));
