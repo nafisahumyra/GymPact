@@ -13,5 +13,4 @@
 .monthly-checkin-popover-entry .monthly-checkin-popover-note { margin-top: 5px; }
 .monthly-checkin-popover .monthly-checkin-popover-action { border: 0; background: transparent; color: #b3e998; padding: 10px 12px; font: 500 13px Inter, sans-serif; border-radius: 8px; display: block; }
 .monthly-checkin-popover .monthly-checkin-popover-action:hover { background: #2a4026; }
-.monthly-checkin-popover .monthly-checkin-popover-action:focus-visible { outline: 2px solid #b3e998; outline-offset: -2px; }
 .monthly-checkin-popover.has-entries .monthly-checkin-popover-action { border-top: 1px solid #354b2f; border-radius: 0; width: 100%; text-align: left; }

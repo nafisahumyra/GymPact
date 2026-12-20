@@ -72,13 +72,9 @@ button:not([class]):hover:not(:disabled) {
     transform: translateY(-1px);
 }
 
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-    outline: 2px solid var(--green);
-    outline-offset: 2px;
-}
+/* Focus still moves normally; suppress its visual outline, including the
+   browser default on links, buttons, and programmatically focused controls. */
+:focus { outline: none !important; }
 
 button:disabled {
     cursor: not-allowed;

@@ -116,7 +116,6 @@ html:has(.gp-custom-goal-dialog[open]){overflow:hidden;overscroll-behavior:none}
 .gp-weekly-wizard footer button{min-height:44px;padding:12px 17px;border:1px solid #3e5140;border-radius:12px;background:transparent;color:#c8d8c0}
 .gp-weekly-wizard [data-next]{display:inline-flex;align-items:center;justify-content:center;gap:10px;flex:1;border:0;background:#ade68b;color:#172a10;font-weight:500}
 .gp-weekly-wizard [data-next] svg{width:16px;height:16px}
-.gp-weekly-wizard button:focus-visible,.gp-weekly-wizard input:focus-visible,.gp-weekly-wizard textarea:focus-visible{outline:2px solid #ccf6af;outline-offset:3px}
 @media(max-width:360px){.gp-weekly-wizard{padding:20px 16px}
 .gp-weekly-wizard__requirement-main{gap:8px}
 .gp-weekly-wizard__target{width:78px}

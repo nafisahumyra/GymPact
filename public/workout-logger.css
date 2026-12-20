@@ -17,7 +17,6 @@ html:has(.gp-workout-logger[open]) { overflow:hidden; }
 .gp-workout-logger button:disabled { cursor:default; opacity:1; }
 .gp-workout-logger .wl-footer, .gp-workout-logger .wl-header { text-align:left; }
 .gp-workout-logger #wl-date { display:block; width:100%; max-width:100%; }
-.gp-workout-logger :is(button,input,select,textarea):focus-visible { outline:2px solid var(--green); outline-offset:3px; }
 .gp-workout-logger .wl-header { display:block; position:sticky; top:calc(-1 * var(--wl-padding)); margin-top:calc(-1 * var(--wl-padding)); padding:var(--wl-padding) 0 15px; background:var(--surface); border-bottom:1px solid var(--line); z-index:2; }
 .gp-workout-logger :is(.wl-row,.wl-header-row) { display:flex; align-items:center; gap:12px; }
 .gp-workout-logger .wl-header-row { gap:10px; }

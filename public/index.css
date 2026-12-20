@@ -146,12 +146,6 @@ body {
     text-align: center;
 }
 
-.pin-form input:focus {
-    border-color: var(--green);
-    box-shadow: 0 0 0 3px var(--green-shadow);
-    outline: none;
-}
-
 .pin-form button {
     min-height: 52px;
 }

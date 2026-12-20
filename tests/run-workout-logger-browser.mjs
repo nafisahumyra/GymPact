@@ -82,6 +82,15 @@ try {
       ]);
     }
     await load("/tests/workout-logger-browser.html");
+    assert.equal(await run(`["focus-today","focus-pact","focus-field","focus-link"].every(id=>{
+      const control=document.getElementById(id);
+      document.activeElement?.blur();
+      const visuals=()=>{const s=getComputedStyle(control);return [s.borderColor,s.boxShadow,s.backgroundColor];};
+      const before=visuals();
+      control.focus({preventScroll:true});
+      return document.activeElement===control && getComputedStyle(control).outlineStyle==="none" &&
+        String(visuals())===String(before);
+    })`),true);
     await run('document.querySelector("#launch").click()');
     const js = expression => run(`(async () => {
       const $ = n => document.querySelector('[data-wl="'+n+'"]');
@@ -108,7 +117,7 @@ try {
     assert.equal(await js('return document.activeElement === $("heading") && ! $("close").matches(":focus-visible")'),true);
     await send("Input.dispatchKeyEvent",{type:"keyDown",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
     await send("Input.dispatchKeyEvent",{type:"keyUp",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
-    assert.equal(await js('return document.activeElement === $("close")'),true);
+    assert.equal(await js('return document.activeElement === $("close") && getComputedStyle($("close")).outlineStyle === "none"'),true);
     const assets = {
       Abs:"Ab.png",Back:"back.png",Biceps:"Bicep.png",Chest:"chest.png",Legs:"Leg.png",
       Shoulders:"shoulder.png",Triceps:"triecep.png",boxing:"Boxing.png",cardio:"Cardio.png",
@@ -177,9 +186,11 @@ try {
       {activityId:"pushups",unit:"sets_reps",amount:3,repsPerSet:10},{activityId:"cardio",unit:"kilometers",amount:1.609344}
     ]);
     await eventually(() => run('!document.querySelector(".gp-workout-logger")'));
-    await run('document.querySelector("#launch").click()');
+    await run('document.querySelector("#launch").focus(); document.querySelector("#launch").click()');
     assert.equal(await js('return [...$("activities").children].find(b=>b.textContent==="Swimming").querySelector("img").src.split("/").at(-1)'),"shoulder.png");
-    await js('click("close")');
+    await send("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+    await send("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+    await eventually(() => run('!document.querySelector(".gp-workout-logger") && document.activeElement.id === "launch"'));
     console.log(`Passed visual measurements and logger flow at ${width}px`);
   }
 } finally {
